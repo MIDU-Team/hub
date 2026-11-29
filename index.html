@@ -3663,7 +3663,7 @@ var QT3_LIMIT=10000,CEO_LIMIT=50000;
 function apChain(k,d){if(k==="cqs")return d&&d.techBy?["TECH","FM","PD"]:CHAIN.cqs;if(k==="po")return d&&poTotal(d)<=CEO_LIMIT?["FM","PD"]:CHAIN.po;return CHAIN[k];}
 function apWho(k,d,r){return r==="TECH"?((d&&d.techBy)||""):APPR[r];}
 function apCan(k,d,r){const me=whL(apMe());return !!me&&whL(apWho(k,d,r))===me;}
-const PR_DEPTS=["Safety (HSE)","Construction","Civil","Electrical","Mechanical / MEP","Concrete","Steel","Logistics","Admin / HR","IT","Survey","QA / QC","Other"];
+const PR_DEPTS=["Safety (HSE)","Construction","Technical Office","Civil","Electrical","Mechanical / MEP","Concrete","Steel","Logistics","Admin / HR","IT","Survey","QA / QC","Other"];   /* "Technical Office" added 29 Nov 2026 (Update 115) */
 const prOf=c=>D.prs.find(p=>p.no===(c.pr||c.prCancelled))||{};
 /* ---------- budget shown to approvers ---------- */
 function budgetLeft(cc,excl){const B=(D.budget||{})[cc]||{},used={CAPEX:0,OPEX:0};
