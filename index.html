@@ -4862,6 +4862,12 @@ const csGroups=lines=>{const m=new Map();lines.forEach(s=>{const k=s.wh+"|"+s.lo
 {const B0=BIND.stock;BIND.stock=()=>{B0();const p=$("#sohXls");if(p&&!$("#sohCS")){p.insertAdjacentHTML("beforebegin",`<button class="b" style="background:#D9961A" id="sohCS">🖨 ${tr("Count & confirmation sheet","ورقة الجرد وتأكيد الرصيد")}</button>`);
   $("#sohCS").onclick=()=>{const R=sohRows().filter(x=>SOH.zero||(+x.qty||0)>0);if(!R.length)return toast(tr("No stock lines in this filter.","لا توجد بنود في هذا الاختيار."));
    openModal(tr("Count & confirmation sheet","ورقة الجرد وتأكيد الرصيد"),csSheetHtml(csGroups(R),{sub:sohSub(R)}),"Count sheet "+today());};}};}
+/* ===================== Update 116: PR list shows the item code of every line (new items marked) – so Logistics can check that each requested item has its warehouse code ===================== */
+const prCodesHtml=p=>`<div style="margin-top:4px;font-weight:400;font-size:11.5px;line-height:1.55">${(p.lines||[]).map(l=>{const c=String(l.code||"").trim(),d=esc(String(l.desc||"").slice(0,48));
+  return c?`<div><b style="font-family:Consolas,monospace">${esc(c)}</b> <span style="color:#555">${d}</span>${l.newItem?" "+tag(tr("new code","رمز جديد"),"a"):""}</div>`:`<div>${tag(tr("no item code","بدون رمز صنف"),"r")} <span style="color:#555">${d}</span></div>`;}).join("")}</div>`;
+{const V=VIEWS.pr;VIEWS.pr=()=>{let h=V();const lt=h.indexOf(tr("Requests and where they are","الطلبات وأين وصلت"));if(lt<0)return h;
+ D.prs.filter(prActive).forEach(p=>{const k=h.indexOf(`<td class="en"><b>${p.no}</b>`,lt);if(k<0)return;const e=h.indexOf("</td>",k);if(e<0)return;h=h.slice(0,e)+prCodesHtml(p)+h.slice(e);});return h;};}
+{const P=pRow;pRow=function(){const r=P();const i=r.querySelector("[data-k=item]");if(i)i.placeholder=tr("Code or name – a new item gets its code automatically","رمز أو اسم – الصنف الجديد يحصل على رمزه تلقائياً");return r;};}
 </script>
 </body>
 </html>
