@@ -4868,6 +4868,50 @@ const prCodesHtml=p=>`<div style="margin-top:4px;font-weight:400;font-size:11.5p
 {const V=VIEWS.pr;VIEWS.pr=()=>{let h=V();const lt=h.indexOf(tr("Requests and where they are","الطلبات وأين وصلت"));if(lt<0)return h;
  D.prs.filter(prActive).forEach(p=>{const k=h.indexOf(`<td class="en"><b>${p.no}</b>`,lt);if(k<0)return;const e=h.indexOf("</td>",k);if(e<0)return;h=h.slice(0,e)+prCodesHtml(p)+h.slice(e);});return h;};}
 {const P=pRow;pRow=function(){const r=P();const i=r.querySelector("[data-k=item]");if(i)i.placeholder=tr("Code or name – a new item gets its code automatically","رمز أو اسم – الصنف الجديد يحصل على رمزه تلقائياً");return r;};}
+/* ===================== Update 117: Microsoft 365 connection TEST mode =====================
+   Opens only with the link  https://midu-team.github.io/hub/?m365test  – nobody else is affected.
+   It signs in with the app registration from IT, shows which permissions were granted and whether the
+   Hub can read (and, on request, write) the MIDU Logistics SharePoint site. It does NOT switch the Hub to
+   Microsoft 365 mode: the Hub keeps working on the OneDrive folder. The site address is read from
+   hub-config.json (private), never written in this public code. Tokens are kept for this browser tab only. */
+const M365T_CLIENT="a33dabca-cf36-4556-b493-426d16d6f26b";
+(function(){let on=false;try{if(/[?&]m365test\b/.test(location.search))sessionStorage.setItem("midu-m365test","1");on=sessionStorage.getItem("midu-m365test")==="1";}catch(e){}
+ if(!on||typeof msal==="undefined")return;
+ const T={app:null,acc:null,log:[]};const out=s=>{T.log.push(s);const b=document.getElementById("m365tLog");if(b)b.textContent=T.log.join("\n");};
+ const box=document.createElement("div");box.id="m365tBox";box.style.cssText="position:fixed;right:14px;bottom:14px;z-index:99999;width:min(460px,calc(100vw - 28px));max-height:70vh;overflow:auto;background:#fff;border:2px solid #1B273D;border-radius:12px;box-shadow:0 8px 30px rgba(0,0,0,.25);padding:12px 14px;font:13px/1.45 Arial,sans-serif;color:#111";
+ box.innerHTML=`<div style="display:flex;align-items:center;gap:8px;margin-bottom:6px"><b style="flex:1;color:#1B273D">Microsoft 365 connection test</b><button id="m365tX" class="b l sm">Close test</button></div>
+ <div style="font-size:12px;color:#555;margin-bottom:8px">Test only – the Hub keeps working on the OneDrive folder. Nothing is switched for any user.</div>
+ <div style="display:flex;gap:6px;flex-wrap:wrap;margin-bottom:8px"><button id="m365tIn" class="b sm">1. Sign in with Microsoft</button><button id="m365tBasic" class="b l sm">Sign in (basic only)</button><button id="m365tW" class="b l sm">3. Test saving a file</button><button id="m365tCp" class="b l sm">Copy result</button></div>
+ <pre id="m365tLog" style="white-space:pre-wrap;background:#F4F6F9;border-radius:8px;padding:8px;margin:0;font:12px/1.45 Consolas,monospace;min-height:60px">Press 1 to sign in.</pre>`;
+ const mount=()=>{if(!document.getElementById("m365tBox"))document.body.appendChild(box);};if(document.body)mount();else addEventListener("DOMContentLoaded",mount);
+ const scopes=["User.Read","Sites.ReadWrite.All"],redirectUri=location.origin+location.pathname;
+ T.app=new msal.PublicClientApplication({auth:{clientId:M365T_CLIENT,authority:"https://login.microsoftonline.com/"+M365_CONFIG.tenantId,redirectUri},cache:{cacheLocation:"sessionStorage"}});
+ const jwt=t=>{try{return JSON.parse(decodeURIComponent(escape(atob(t.split(".")[1].replace(/-/g,"+").replace(/_/g,"/")))));}catch(e){return {};}};
+ const tok=async sc=>(await T.app.acquireTokenSilent({scopes:sc,account:T.acc})).accessToken;
+ const G=async(url,t,opt={})=>{const r=await fetch(/^https:/.test(url)?url:"https://graph.microsoft.com/v1.0"+url,Object.assign({headers:Object.assign({Authorization:"Bearer "+t},opt.headers||{})},opt));const j=r.status===204?{}:await r.json().catch(()=>({}));if(!r.ok)throw new Error(r.status+" "+((j.error&&j.error.code)||"")+" – "+((j.error&&j.error.message)||""));return j;};
+ const siteRef=()=>{const h=(((window.HUB_CFG||{}).links)||{}).hub||"";const m=/^https:\/\/([^/]+)(\/sites\/[^/]+)/i.exec(h);return m?m[1]+":"+m[2]+":":"";};
+ async function diag(){out("");out("Signed in as: "+T.acc.name+" <"+T.acc.username+">");
+  let t;try{t=await tok(scopes);const p=jwt(t);out("✔ Permissions granted to the Hub: "+(p.scp||"(none)"));}catch(e){out("✘ Could not get the full permissions ("+e.message+")");try{t=await tok(["User.Read"]);out("  Basic sign-in works; Sites permission is missing or not approved by an admin.");}catch(e2){out("✘ "+e2.message);return;}}
+  try{const me=await G("/me?$select=displayName,mail",t);out("✔ Read your profile: "+me.displayName+" ("+me.mail+")");}catch(e){out("✘ Profile: "+e.message);}
+  let ref=siteRef(),site=null;
+  if(!ref){out("… Site address not loaded yet (open the MIDU Hub Data folder first, or it searches).");try{const s=await G("/sites?search=MIDU%20Logistics&$select=id,displayName,webUrl",t);out("  Search found: "+((s.value||[]).map(x=>x.displayName).join(", ")||"nothing"));site=(s.value||[]).find(x=>/logistics/i.test(x.displayName))||null;}catch(e){out("✘ Site search: "+e.message);}}
+  else{try{site=await G("/sites/"+ref+"?$select=id,displayName,webUrl",t);}catch(e){out("✘ Open MIDU Logistics site: "+e.message);}}
+  if(!site){out("✘ Cannot reach the MIDU Logistics site with these permissions.");return;}
+  T.site=site.id;out("✔ Site reached: "+site.displayName);
+  try{const L=await G("/sites/"+site.id+"/lists?$select=displayName&$top=200",t);const have=new Set((L.value||[]).map(x=>x.displayName));
+   const need=[...new Set(Object.values(M365_LISTS).map(x=>x.list).concat([M365_USERS_LIST]))];const miss=need.filter(n=>!have.has(n));
+   out("✔ Read the site lists: "+have.size+" lists");out((miss.length?"• Hub lists still to create ("+miss.length+" of "+need.length+"): "+miss.join(", "):"✔ All "+need.length+" Hub lists exist"));}catch(e){out("✘ Lists: "+e.message);}
+  try{const d=await G("/sites/"+site.id+"/drive/root/children?$select=name&$top=50",t);out("✔ Read the document library: "+(d.value||[]).map(x=>x.name).slice(0,8).join(", "));}catch(e){out("✘ Document library: "+e.message);}
+  out("");out("Done. Press 3 to also test saving (creates and deletes one small file).");}
+ T.app.handleRedirectPromise().then(res=>{T.acc=(res&&res.account)||T.app.getAllAccounts()[0]||null;if(T.acc){T.app.setActiveAccount(T.acc);mount();T.log=[];out("Returned from Microsoft sign-in.");diag();}}).catch(e=>{mount();out("✘ Sign-in returned an error:\n"+(e.errorCode||"")+" – "+(e.errorMessage||e.message));});
+ box.addEventListener("click",async ev=>{const id=ev.target.id;
+  if(id==="m365tIn")T.app.loginRedirect({scopes,redirectUri,prompt:"select_account"});
+  if(id==="m365tBasic")T.app.loginRedirect({scopes:["User.Read"],redirectUri,prompt:"select_account"});
+  if(id==="m365tX"){try{sessionStorage.removeItem("midu-m365test");}catch(e){}box.remove();}
+  if(id==="m365tCp"){try{await navigator.clipboard.writeText(T.log.join("\n"));out("(copied)");}catch(e){}}
+  if(id==="m365tW"){if(!T.acc||!T.site)return out("Sign in first (button 1).");try{const t=await tok(scopes);const name="Hub connection test "+Date.now()+".txt";
+   const f=await G("/sites/"+T.site+"/drive/root:/"+encodeURIComponent(name)+":/content",t,{method:"PUT",headers:{"Content-Type":"text/plain"},body:"MIDU-Team Hub connection test – safe to delete."});out("✔ Saved a test file in the document library");
+   await G("/sites/"+T.site+"/drive/items/"+f.id,t,{method:"DELETE"});out("✔ Deleted it again – saving works.");}catch(e){out("✘ Saving: "+e.message);}}});})();
 </script>
 </body>
 </html>
