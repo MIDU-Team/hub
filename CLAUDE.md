@@ -54,3 +54,14 @@ Only the block at the top of `m365.js` is meant to be edited for environment cha
 ## Workflow (owner's standing instruction, 26 Nov 2026)
 
 The owner does not want to merge pull requests by hand. After a change is made and checked in a browser (serve the folder and open the affected screens with Playwright, no page errors), commit it and push it straight to `main` with `git push origin main` (allowed in `.claude/settings.json`) — no pull request. GitHub Pages publishes `main` within about a minute. Then tell the owner what changed and what users need to do (reload, reinstall, …).
+
+## Safety rules — never overwrite earlier work (owner's instruction, 29 Nov 2026)
+
+1. **Always start from the latest GitHub `main`.** Before any change run `git fetch origin && git status` (or clone fresh) and work on `origin/main`. Never build on a copy from anywhere else — in particular **not** the OneDrive folders `MIDU Logistics (Claude)/Claude outputs/midu-hub-update-NN`, `MIDU Hub Data/MIDU Logistics Hub.html` or files in Downloads/Desktop: those are old snapshots and pushing them would wipe newer updates.
+2. **Never replace a whole file with a copy from outside the repo** unless `git diff` against `origin/main` shows only the intended lines changed.
+3. **Numbering:** every change is one commit whose message ends with the next number, e.g. `… (Update 103)`. Find the last number with `git log --oneline -20`. The `midu-hub-update-NN` folder numbers in OneDrive are a different, old counter — never use them.
+4. **Check before pushing:** read `git diff --stat` and `git diff`. The change must only add or edit what the owner asked for. If lines or features you did not touch are removed, or the diff is much bigger than expected, stop and ask the owner.
+5. **Never force-push** (`git push --force` / `-f`), never rewrite or delete history, never delete branches or files that were not part of the request.
+6. **If the push is rejected** (someone pushed meanwhile): `git pull --rebase origin main`, re-check the diff, then push. Never resolve it by overwriting.
+7. **The owner pushes nothing by hand.** Do not hand over files to upload; push yourself (see Workflow above) and report the commit id and Update number.
+8. If this session did not start inside this repo (e.g. a "No folder" session), clone `https://github.com/MIDU-Team/hub.git` first and read this file before editing.
