@@ -4864,10 +4864,38 @@ const csGroups=lines=>{const m=new Map();lines.forEach(s=>{const k=s.wh+"|"+s.lo
    openModal(tr("Count & confirmation sheet","ورقة الجرد وتأكيد الرصيد"),csSheetHtml(csGroups(R),{sub:sohSub(R)}),"Count sheet "+today());};}};}
 /* ===================== Update 116: PR list shows the item code of every line (new items marked) – so Logistics can check that each requested item has its warehouse code ===================== */
 const prCodesHtml=p=>`<div style="margin-top:4px;font-weight:400;font-size:11.5px;line-height:1.55">${(p.lines||[]).map(l=>{const c=String(l.code||"").trim(),d=esc(String(l.desc||"").slice(0,48));
-  return c?`<div><b style="font-family:Consolas,monospace">${esc(c)}</b> <span style="color:#555">${d}</span>${l.newItem?" "+tag(tr("new code","رمز جديد"),"a"):""}</div>`:`<div>${tag(tr("no item code","بدون رمز صنف"),"r")} <span style="color:#555">${d}</span></div>`;}).join("")}</div>`;
+  return c?`<div><b style="font-family:Consolas,monospace">${esc(c)}</b> <span style="color:#555">${d}</span>${l.newItem?" "+tag(tr("new code","رمز جديد"),"a"):""}</div>`:l.svc?`<div>${tag(tr("rental / service","إيجار / خدمة"),"b")} <span style="color:#555">${d}</span> <span class="hint">${esc(String(l.qty))} ${esc(l.unit||"")}</span></div>`:`<div>${tag(tr("no item code","بدون رمز صنف"),"r")} <span style="color:#555">${d}</span></div>`;}).join("")}</div>`;
 {const V=VIEWS.pr;VIEWS.pr=()=>{let h=V();const lt=h.indexOf(tr("Requests and where they are","الطلبات وأين وصلت"));if(lt<0)return h;
  D.prs.filter(prActive).forEach(p=>{const k=h.indexOf(`<td class="en"><b>${p.no}</b>`,lt);if(k<0)return;const e=h.indexOf("</td>",k);if(e<0)return;h=h.slice(0,e)+prCodesHtml(p)+h.slice(e);});return h;};}
 {const P=pRow;pRow=function(){const r=P();const i=r.querySelector("[data-k=item]");if(i)i.placeholder=tr("Code or name – a new item gets its code automatically","رمز أو اسم – الصنف الجديد يحصل على رمزه تلقائياً");return r;};}
+/* ===================== Update 118: PR rental / service lines (equipment hire, mobilization, transport) =====================
+   A tick box in the "New item" box: "Rental / service – no item code". Such lines are saved like the Byrne generator PO
+   (no stock code, unit Month / Unit-month / Trip / Lot, OPEX) and never join the item list. Goods still always get a code. */
+const PR_SVC_UNITS=["Month","Unit-month","Trip","Lot","Each","Day","Week"];
+function prSvcSet(r,on){const box=r.querySelector(".prnew");if(!box)return;r._svc=!!on;const cb=box.querySelector("[data-k=nsvc]");if(cb)cb.checked=!!on;
+ const cat=box.querySelector("[data-k=ncat]"),un=box.querySelector("[data-k=nunit]"),code=box.querySelector("[data-k=ncode]");
+ if(!un._orig)un._orig=un.innerHTML;
+ if(on){cat.style.visibility="hidden";if(!un._svc){un.innerHTML=PR_SVC_UNITS.map(u=>`<option>${esc(u)}</option>`).join("");un._svc=1;}code.textContent=tr("none – rental / service","بدون – إيجار / خدمة");const c=r.querySelector("[data-k=cls]");if(c)c.value="OPEX";}
+ else{cat.style.visibility="";if(un._svc){un.innerHTML=un._orig;un._svc=0;if([...un.options].some(o=>o.value==="Pcs"))un.value="Pcs";}if(r._upd)r._upd();}}
+{const P=pRow;pRow=function(){const r=P();const box=r.querySelector(".prnew");if(!box)return r;
+ box.insertAdjacentHTML("beforeend",`<label style="display:flex;align-items:center;gap:6px;margin-top:6px;font-size:12px;color:#1D4FB0;cursor:pointer"><input type="checkbox" data-k="nsvc" style="width:auto"> ${tr("Rental / service – no item code (equipment hire, mobilization, transport)","إيجار / خدمة – بدون رمز صنف (استئجار معدات، تحريك، نقل)")}</label>`);
+ box.querySelector("[data-k=nsvc]").addEventListener("change",e=>prSvcSet(r,e.target.checked));
+ const U=r._upd;if(U)r._upd=function(){U();if(r._svc){const code=box.querySelector("[data-k=ncode]");code.textContent=tr("none – rental / service","بدون – إيجار / خدمة");}};
+ const inp=r.querySelector("[data-k=item]");if(inp){inp.addEventListener("input",()=>{if(r._svc)r._upd&&r._upd();});}
+ return r;};}
+{const F=prLinesFromTable;prLinesFromTable=function(tb){const rows=[...tb.querySelectorAll("tr")].slice(1).filter(r=>{const i=r.querySelector("[data-k=item]");return i&&i.value.trim();});
+ const svc=rows.filter(r=>r._svc);if(!svc.length)return F(tb);
+ const out=new Map();for(const r of svc){const v=r.querySelector("[data-k=item]").value.trim(),box=r.querySelector(".prnew"),en=(box.querySelector("[data-k=nen]").value||"").trim()||v,q=+r.querySelector("[data-k=qty]").value;
+  if(!(q>0)){msg("err",ERR.qty());return null;}
+  out.set(r,{code:"",desc:en,descAr:AR_ANY.test(v)?v:"",unit:box.querySelector("[data-k=nunit]").value,kind:"Service",svc:true,qty:q,est:+r.querySelector("[data-k=est]").value||0,cls:r.querySelector("[data-k=cls]").value||"OPEX"});}
+ const others=rows.filter(r=>!r._svc);let lo=[];
+ if(others.length){const ph=svc.map(r=>{const c=document.createComment("svc");r.replaceWith(c);return [r,c];});try{lo=F(tb);}finally{ph.forEach(([r,c])=>c.replaceWith(r));}if(!lo)return null;}
+ let i=0;return rows.map(r=>r._svc?out.get(r):lo[i++]);};}
+{const B=BIND.pr;BIND.pr=()=>{B&&B();if(typeof PR_EDIT==="undefined"||!PR_EDIT)return;const p=D.prs.find(x=>x.no===PR_EDIT);const tb=$("#pLines");if(!p||!tb)return;
+ const rows=[...tb.querySelectorAll("tr")].slice(1);(p.lines||[]).forEach((l,k)=>{const r=rows[k];if(!r||!l.svc)return;const box=r.querySelector(".prnew");if(!box)return;
+  r.querySelector("[data-k=item]").value=l.descAr||l.desc;if(r._upd)r._upd();prSvcSet(r,true);box.querySelector("[data-k=nen]").value=l.desc;box.querySelector("[data-k=nunit]").value=l.unit||"Month";r.querySelector("[data-k=cls]").value=l.cls||"OPEX";});};}
+{const F=prDoc;prDoc=p=>{const h=F(p);const L=(p.lines||[]).filter(l=>l.svc);if(!L.length)return h;const t=document.createElement("template");t.innerHTML=h;
+ const want=new Set(L.map(l=>String(l.desc).trim()));t.content.querySelectorAll("tr").forEach(tr=>{const c=[...tr.children];if(c.length<8)return;if(want.has(c[2].textContent.trim())&&!c[1].textContent.trim()&&c[3].textContent.trim()==="Consumable")c[3].textContent="Rental / Service";});return t.innerHTML;};}
 /* ===================== Update 117: Microsoft 365 connection TEST mode =====================
    Opens only with the link  https://midu-team.github.io/hub/?m365test  – nobody else is affected.
    It signs in with the app registration from IT, shows which permissions were granted and whether the
