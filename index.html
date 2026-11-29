@@ -4698,11 +4698,11 @@ function tpFix(){const w=window.WHREF;if(!w||!Array.isArray(w.lines))return;cons
  (D.items||[]).forEach(i=>{const o=O.find(x=>String(i.code||"").startsWith("MIDU-"+x.ddd+"-"));if(o&&!i.dept)i.dept=o.dept;});}
 {const R0=render;render=function(){try{tpFix();}catch(e){}return R0.apply(this,arguments);};}
 /* before the Hub: ESSCO sheet of "Midu Stock Inventory & Monthly Reports.xlsx" (store file, Sep 2026): recorded qty and dispatches by day (receiver not written in the file) */
-const TP_XL_SRC="Store file “Midu Stock Inventory & Monthly Reports.xlsx” – sheet ESSCO COMPANY (Sep 2026)";
-const TP_XL={"MIDU-ESS-NWM-002":{rec:12,out:[["2026-09-08",4,""],["2026-09-16",1,""],["2026-09-26",1,""]]},"MIDU-ESS-NWM-001":{rec:22,out:[["2026-09-16",22,""]]},"MIDU-ESS-NET-006":{rec:1,out:[["2026-09-16",1,""]]},
- "MIDU-ESS-NET-007":{rec:2,out:[["2026-09-16",2,""]]},"MIDU-ESS-NET-002":{rec:16,out:[["2026-09-16",16,""]]},"MIDU-ESS-NET-008":{rec:13,out:[["2026-09-16",13,""]]},"MIDU-ESS-BOX-001":{rec:8,out:[]},"MIDU-ESS-NWM-003":{rec:1,out:[]},
+const TP_XL_SRC="Store file “Midu Stock Inventory & Monthly Reports.xlsx” – sheet ESSCO COMPANY (Sep 2026); receiver of every ESSCO dispatch: Ghazwan Adnan Al Baba (confirmed by Azzam, 29 Nov 2026)";
+const TP_XL={"MIDU-ESS-NWM-002":{rec:12,out:[["2026-09-08",4,"GHAZWAN ADNAN AL BABA"],["2026-09-16",1,"GHAZWAN ADNAN AL BABA"],["2026-09-26",1,"GHAZWAN ADNAN AL BABA"]]},"MIDU-ESS-NWM-001":{rec:22,out:[["2026-09-16",22,"GHAZWAN ADNAN AL BABA"]]},"MIDU-ESS-NET-006":{rec:1,out:[["2026-09-16",1,"GHAZWAN ADNAN AL BABA"]]},
+ "MIDU-ESS-NET-007":{rec:2,out:[["2026-09-16",2,"GHAZWAN ADNAN AL BABA"]]},"MIDU-ESS-NET-002":{rec:16,out:[["2026-09-16",16,"GHAZWAN ADNAN AL BABA"]]},"MIDU-ESS-NET-008":{rec:13,out:[["2026-09-16",13,"GHAZWAN ADNAN AL BABA"]]},"MIDU-ESS-BOX-001":{rec:8,out:[]},"MIDU-ESS-NWM-003":{rec:1,out:[]},
  "MIDU-ESS-FPR-001":{rec:2,out:[]},"MIDU-ESS-NET-003":{rec:1,out:[],note:"Transfer to Ceer-02 (Zone-5)"},"MIDU-ESS-NET-001":{rec:6,out:[],note:"Transfer to Ceer-02 (Zone-5)"},"MIDU-ESS-NET-004":{rec:7,out:[],note:"Transfer to Ceer-02 (Zone-5)"},
- "MIDU-ESS-NET-005":{rec:6,out:[],note:"Transfer to Ceer-02 (Zone-5)"},"MIDU-ESS-CND-001":{rec:126,out:[["2026-09-04",31,""]]}};
+ "MIDU-ESS-NET-005":{rec:6,out:[],note:"Transfer to Ceer-02 (Zone-5)"},"MIDU-ESS-CND-001":{rec:126,out:[["2026-09-04",31,"GHAZWAN ADNAN AL BABA"]]}};
 const tpCodes=o=>[...new Set([...(D.items||[]).map(i=>i.code),...whLines().map(l=>l.code),...(D.stock||[]).map(s=>s.code)].filter(c=>String(c||"").startsWith("MIDU-"+o.ddd+"-")))].sort();
 const tpWhere=code=>(D.stock||[]).filter(s=>s.code===code&&+s.qty).map(s=>[(WH[s.wh]||{}).name||s.wh,s.loc].filter(Boolean).join(" › ")+" ("+int(s.qty)+")").join(" · ");
 function tpData(o){const codes=tpCodes(o),rows=[],mv=[];
