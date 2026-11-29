@@ -12,12 +12,9 @@ Read this before starting a new category. Items are removed once they are built 
 - Show how each employee is paid: **bank transfer** or **cash**.
 - Today `emps` only has `no, iqama, name, dept, site`. HR is filling the workbook "MIDU Hub - HR data to fill (English / Arabic).xlsx" (owner's OneDrive › MIDU Logistics (Claude) › HR): Employees (staff type, supplier, rented equipment, sponsor, dates, status, Iqama expiry, biometric No.), MIDU staff cost (earnings, company costs, payment method, bank/IBAN, overtime, employee deductions, net salary), Suppliers, Rental staff rates, Shifts, Public holidays, Leave types/balances, Biometric devices, Assets with staff, Vehicles, Accommodation, Who lives where, HR users, Questions. Columns sit on row 3 (Arabic file: English key on row 4), data from row 6, row 5 = example ("e.g." / "مثال:"). Build the import from this layout.
 
-## HR – payroll and payslips (owner, 29 Nov 2026)
-- **HR types the monthly payroll in the Hub** (not an Excel upload): per MIDU employee per month – basic, housing, transport, food, phone, site, other allowances, overtime hours × rate, GOSI employee share, absence/late, advance/loan, other deductions → net salary; company costs (GOSI company share, medical, Iqama/visa fees) for project cost. "Copy from previous month".
-- **Payslip in English and Arabic** (one bilingual page, MIDU logo), print / PDF one or all of a month; cash-paid staff sign a "cash received" line.
-- **Employees also see their own payslips** in the Hub ("My payslips"), only their own; salaries visible only to HR / Finance (+ admin).
-- Payslips only for MIDU employees (rented manpower is paid by the supplier).
-
+## HR – payroll and payslips – BUILT in Update 108 (29 Nov 2026)
+- Built: Payroll & payslips screen (HR/Finance), bilingual payslip, print/PDF one or all, Issue payslips, My payslips (matched by employee name / hubUser / e-mail).
+- Still to do: link each employee to their Hub user (field `hubUser` or e-mail) when the employee list comes from HR; SharePoint list mapping for `payroll` (M365 mode); feed payroll company cost into HR project cost.
 ## HR – project HR administrator workspace (owner, 29 Nov 2026)
 - Each project has an HR administration person; at **ASP: Safwan Almohamadi**. He works from many Excel sheets today; give him a workspace in the HR category (new role, e.g. `hradmin`, limited to his project).
 - **Permits** requested by department managers, prepared by him, tracked with status and expiry:

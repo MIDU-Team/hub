@@ -4583,6 +4583,111 @@ itemThumbFor=function(inp){const code=itemCodeFromInput(inp);let t=inp._ithumb;
  <tr>${fL("Total paid incl. VAT (SAR)")}${fV(`<b>${ppM(v.amt)}</b>`)}${fL("Remaining on PO")}${fV(ppM(pt-paidAll))}</tr></table>
  <table style="width:100%;border-collapse:collapse;margin-top:12px"><tr>${fL("Bank transfer details")}<td colspan="3" style="border:${PP_B};font-size:8.5px;padding:3px 4px">${esc(v.remarks||"")}</td></tr><tr>${fL("Source")}<td colspan="3" style="border:${PP_B};font-size:8.5px;padding:3px 4px">${esc(v.src||"")}</td></tr></table></div>`;};}
 {const V=VIEWS.fin;VIEWS.fin=()=>{let h=V();(D.invs||[]).filter(v=>v&&v.legacy).forEach(v=>{const k=`>${esc(v.no)}</td>`;let i=h.indexOf(k);while(i>-1){const e=h.indexOf("</tr>",i);if(e<0)break;const seg=h.slice(i,e).replace(/<span class="tag[^"]*">(?:[^<]*)(?:Not fully received|Invoices exceed payable value|الاستلام غير مكتمل|الفواتير تتجاوز المبلغ المستحق)(?:[^<]*)<\/span>/,`<span class="tag g">${tr("Paid by Finance (bank receipt)","سددته المالية (إيصال بنكي)")}</span>`).replace(/>Voucher</,">"+tr("Record","السجل")+"<").replace(/>سند الصرف</,">"+tr("Record","السجل")+"<");h=h.slice(0,i)+seg+h.slice(e);i=h.indexOf(k,i+seg.length);}});return h;};}
+/* ===================== Update 108: Payroll & payslips – HR types the monthly payroll of MIDU employees, bilingual payslips (print / PDF, one or all), each employee sees their own issued payslips (Azzam, 29 Nov 2026) ===================== */
+KEYS.payroll=r=>r.id;D.payroll=D.payroll||[];
+if(typeof LOCAL_COLLS!=="undefined"&&!LOCAL_COLLS.includes("payroll"))LOCAL_COLLS.push("payroll");
+if(typeof COLL_AREA!=="undefined")COLL_AREA.payroll="hr";
+if(typeof VIEW_AREA!=="undefined")VIEW_AREA.payroll="hr";
+if(typeof M365_ROLES!=="undefined"){["hr","finance"].forEach(r=>{if(Array.isArray(M365_ROLES[r])&&!M365_ROLES[r].includes("payroll"))M365_ROLES[r].push("payroll");});
+ Object.keys(M365_ROLES).forEach(r=>{if(Array.isArray(M365_ROLES[r])&&!M365_ROLES[r].includes("myPay"))M365_ROLES[r].push("myPay");});}
+{const N0=NAV;NAV=()=>{const n=N0(),it=[[1,"payroll","﷼","#BE185D",tr("Payroll & payslips","الرواتب وقسائم الراتب")],[1,"myPay","✉","#BE185D",tr("My payslips","قسائم راتبي")]];const i=n.findIndex(x=>x[1]==="att");if(i>-1)n.splice(i+1,0,...it);else n.push([tr("HR","الموارد البشرية")],...it);return n;};}
+{const P0=pdfFolder;pdfFolder=no=>/^PS-/.test(no)?"05 HR/07 Payslips/"+today().slice(0,7):P0(no);}
+/* payroll lines: [field, English, Arabic] */
+const PS_EARN=[["basic","Basic salary","الراتب الأساسي"],["housing","Housing allowance","بدل السكن"],["transport","Transport allowance","بدل النقل"],["food","Food allowance","بدل الطعام"],["phone","Phone allowance","بدل الهاتف"],["site","Site allowance","بدل الموقع"],["other","Other allowances","بدلات أخرى"]];
+const PS_DED=[["gosiE","GOSI (employee share)","التأمينات الاجتماعية (حصة الموظف)"],["abs","Absence / late","الغياب / التأخير"],["adv","Advance / loan","السلفة / القرض"],["othD","Other deductions","خصومات أخرى"]];
+const PS_CO=[["gosiC","GOSI (company share)","التأمينات (حصة الشركة)"],["med","Medical insurance","التأمين الطبي"],["fees","Iqama, visa & work permit","الإقامة والتأشيرة ورخصة العمل"]];
+const PS_PAY=[["Bank transfer","تحويل بنكي"],["Cash","نقداً"]];
+const PS_ENM=["January","February","March","April","May","June","July","August","September","October","November","December"],PS_ARM=["يناير","فبراير","مارس","أبريل","مايو","يونيو","يوليو","أغسطس","سبتمبر","أكتوبر","نوفمبر","ديسمبر"];
+const psMon=m=>{const [y,mm]=String(m).split("-");return {en:PS_ENM[+mm-1]+" "+y,ar:PS_ARM[+mm-1]+" "+y};};
+const psN=v=>+v||0;
+const psOT=r=>r2(psN(r.otH)*psN(r.otRate));
+const psGross=r=>r2(PS_EARN.reduce((a,[f])=>a+psN(r[f]),0)+psOT(r));
+const psDedT=r=>r2(PS_DED.reduce((a,[f])=>a+psN(r[f]),0));
+const psNet=r=>r2(psGross(r)-psDedT(r));
+const psCost=r=>r2(psGross(r)+PS_CO.reduce((a,[f])=>a+psN(r[f]),0));
+const psEmp=no=>(D.emps||[]).find(e=>String(e.no)===String(no))||{};
+const psRecs=m=>(D.payroll||[]).filter(r=>r.m===m&&!r.deleted);
+const psRec=(m,no)=>(D.payroll||[]).find(r=>r.id===m+"|"+no&&!r.deleted);
+/* payroll employees: MIDU employees (rented manpower is paid by its supplier) */
+const psEmps=()=>(D.emps||[]).filter(e=>e&&e.no&&!/rent|supplier|agency|equipment|مستأجر|مورّد|معدة/i.test(String(e.type||e.staffType||""))).slice().sort((a,b)=>String(a.name||"").localeCompare(String(b.name||"")));
+const psMask=s=>{s=String(s||"").replace(/\s/g,"");return s.length>4?"•••• "+s.slice(-4):s;};
+let PS_M="";
+/* one payslip, English + Arabic */
+function psHtml(r){const e=psEmp(r.emp),mn=psMon(r.m),B="1px solid #C9D1DC",N="#1F3A5C",cash=r.pay==="Cash";
+ const lab=(en,ar)=>`<td style="border:${B};padding:4px 6px;font-size:10px;color:#444;width:19%">${en}</td><td style="border:${B};padding:4px 6px;font-size:10px;color:#444;width:19%;text-align:right" dir="rtl">${ar}</td>`;
+ const val=v=>`<td style="border:${B};padding:4px 6px;font-size:10.5px;font-weight:700">${v}</td>`;
+ const line=(en,ar,v)=>`<tr><td style="border:${B};padding:4px 6px;font-size:10.5px">${en}</td><td style="border:${B};padding:4px 6px;font-size:10.5px;text-align:right" dir="rtl">${ar}</td><td style="border:${B};padding:4px 8px;font-size:10.5px;text-align:right;width:22%">${money(v)}</td></tr>`;
+ const th=(en,ar)=>`<tr><th style="background:${N};color:#fff;border:${B};padding:5px 6px;font-size:10.5px;text-align:left">${en}</th><th style="background:${N};color:#fff;border:${B};padding:5px 6px;font-size:10.5px;text-align:right" dir="rtl">${ar}</th><th style="background:${N};color:#fff;border:${B};padding:5px 8px;font-size:10.5px;text-align:right">SAR / ريال</th></tr>`;
+ const tot=(en,ar,v)=>`<tr style="background:#EEF1F6;font-weight:700"><td style="border:${B};padding:5px 6px;font-size:10.5px">${en}</td><td style="border:${B};padding:5px 6px;font-size:10.5px;text-align:right" dir="rtl">${ar}</td><td style="border:${B};padding:5px 8px;font-size:10.5px;text-align:right">${money(v)}</td></tr>`;
+ const earn=PS_EARN.filter(([f])=>psN(r[f])).map(([f,en,ar])=>line(en,ar,psN(r[f]))).join("")+(psOT(r)?line(`Overtime (${psN(r.otH)} h × ${money(psN(r.otRate))})`,`العمل الإضافي (${psN(r.otH)} ساعة)`,psOT(r)):"");
+ const ded=PS_DED.filter(([f])=>psN(r[f])).map(([f,en,ar])=>line(en,ar,psN(r[f]))).join("");
+ const sigCell=(en,ar)=>`<td style="border:${B};padding:6px;vertical-align:top;width:50%"><div style="font-size:10px;font-weight:700">${en} <span dir="rtl" style="float:right">${ar}</span></div><div style="font-size:9.5px;color:#555;margin-top:10px">Name / الاسم: ____________________</div><div style="font-size:9.5px;color:#555;margin-top:12px">Signature / التوقيع: ________________</div><div style="font-size:9.5px;color:#555;margin-top:12px">Date / التاريخ: ____________________</div></td>`;
+ return `<div class="doc xl" style="font-family:Arial,Helvetica,sans-serif;color:#111;padding:18px 24px"><style>@page{size:A4 portrait;margin:10mm}</style>
+ <div style="display:flex;justify-content:space-between;align-items:flex-end;border-bottom:2px solid ${N};padding-bottom:6px"><div><div style="font-size:20px;font-weight:800">PAYSLIP <span style="color:#888;font-weight:400">|</span> <span dir="rtl">قسيمة راتب</span></div><div style="font-size:11px;color:#444;margin-top:3px">${esc(mn.en)} &nbsp;·&nbsp; <span dir="rtl">${esc(mn.ar)}</span> &nbsp;·&nbsp; MIDU &nbsp;|&nbsp; Human Resources &nbsp;|&nbsp; <span dir="rtl">الموارد البشرية</span></div></div><img src="${LOGO}" style="height:30px"></div>
+ <table style="width:100%;border-collapse:collapse;margin-top:12px">
+  <tr>${lab("Employee No.","الرقم الوظيفي")}${val(esc(r.emp))}</tr>
+  <tr>${lab("Name","الاسم")}${val(esc(e.name||r.name||""))}</tr>
+  <tr>${lab("Iqama / ID","رقم الإقامة / الهوية")}${val(esc(e.iqama||""))}</tr>
+  <tr>${lab("Department","القسم")}${val(esc(e.dept||""))}</tr>
+  <tr>${lab("Site / project","الموقع / المشروع")}${val(esc(e.site||e.cc||""))}</tr>
+  <tr>${lab("Payment method","طريقة الدفع")}${val(cash?`Cash · <span dir="rtl">نقداً</span>`:`Bank transfer · <span dir="rtl">تحويل بنكي</span>`+(r.bank||r.iban?` – ${esc(r.bank||"")} ${esc(psMask(r.iban))}`:""))}</tr>
+ </table>
+ <table style="width:100%;border-collapse:collapse;margin-top:12px">${th("Earnings","الاستحقاقات")}${earn||line("–","–",0)}${tot("Total earnings","إجمالي الاستحقاقات",psGross(r))}</table>
+ <table style="width:100%;border-collapse:collapse;margin-top:10px">${th("Deductions","الخصومات")}${ded||line("No deductions","لا توجد خصومات",0)}${tot("Total deductions","إجمالي الخصومات",psDedT(r))}</table>
+ <table style="width:100%;border-collapse:collapse;margin-top:12px"><tr style="background:${N};color:#fff"><td style="padding:9px 10px;font-size:14px;font-weight:800">NET SALARY</td><td style="padding:9px 10px;font-size:14px;font-weight:800;text-align:center" dir="rtl">صافي الراتب</td><td style="padding:9px 10px;font-size:16px;font-weight:800;text-align:right">${money(psNet(r))} SAR</td></tr></table>
+ ${r.note?`<div style="font-size:10px;color:#444;margin-top:8px"><b>Note / ملاحظة:</b> ${esc(r.note)}</div>`:""}
+ <table style="width:100%;border-collapse:collapse;margin-top:16px"><tr>${cash?sigCell("Net salary received in cash by the employee","استلمت صافي الراتب نقداً"):sigCell("Employee","الموظف")}${sigCell("Prepared by HR","إعداد الموارد البشرية")}</tr></table>
+ <div style="display:flex;justify-content:space-between;font-size:9px;color:#666;margin-top:10px"><span>MIDU-Team Hub · ${esc(r.emp)} · ${esc(r.m)}${r.issued?" · issued "+esc(String(r.issuedAt||"").slice(0,10)):" · DRAFT"}</span><span dir="rtl">هذه القسيمة سرية – للموظف فقط</span></div></div>`;}
+function psOpen(list,title,fname){if(!list.length)return toast(tr("No payslips to print.","لا توجد قسائم للطباعة."));
+ const h=list.length===1?psHtml(list[0]):`<div>${list.map((r,i)=>`<div style="${i<list.length-1?"page-break-after:always":""}">${psHtml(r)}</div>`).join("")}</div>`;openModal(title,h,fname);}
+
+VIEWS.payroll=()=>{const cur=month(),prev=(()=>{const d=new Date(cur+"-15");d.setMonth(d.getMonth()-1);return d.getFullYear()+"-"+String(d.getMonth()+1).padStart(2,"0");})();
+ const ms=[...new Set([cur,prev].concat((D.payroll||[]).map(r=>r.m)))].filter(Boolean).sort().reverse();if(!PS_M||!ms.includes(PS_M))PS_M=cur;const m=PS_M,E=psEmps(),R=psRecs(m),iss=R.filter(r=>r.issued);
+ const inp=(no,f,v,w)=>`<input class="en" type="number" min="0" step="any" data-e="${esc(no)}" data-f="${f}" value="${v===undefined||v===null||v===""?"":esc(v)}" style="width:${w||78}px;text-align:right" lang="en">`;
+ const txt=(no,f,v,w)=>`<input class="en" data-e="${esc(no)}" data-f="${f}" value="${esc(v||"")}" style="width:${w||120}px" lang="en">`;
+ const sel=(no,v)=>`<select data-e="${esc(no)}" data-f="pay">${PS_PAY.map(([en,ar])=>`<option value="${en}"${(v||"Bank transfer")===en?" selected":""}>${tr(en,ar)}</option>`).join("")}</select>`;
+ const T=R.reduce((a,r)=>{a.g+=psGross(r);a.d+=psDedT(r);a.n+=psNet(r);a.c+=psCost(r);a.cash+=r.pay==="Cash"?psNet(r):0;return a;},{g:0,d:0,n:0,c:0,cash:0});
+ const hd=(en,ar,bg)=>`<th class="num"${bg?` style="background:${bg}"`:""}>${tr(en,ar)}</th>`;
+ return head(tr("Payroll & payslips","الرواتب وقسائم الراتب"),tr("Type each MIDU employee's payroll for the month, save, then issue the payslips. Employees see their own payslips in “My payslips” once issued. Confidential – only HR, Finance and admins open this screen. Rented manpower is paid by its supplier and is not listed.","اكتب رواتب موظفي MIDU للشهر واحفظ، ثم أصدر القسائم. يرى كل موظف قسيمته في «قسائم راتبي» بعد الإصدار. سري – هذه الشاشة للموارد البشرية والمالية والمدير فقط. العمالة المستأجرة يدفع لها المورّد ولا تظهر هنا."))+msgBox+
+ `<div class="card"><div class="fg"><div class="f"><label>${tr("Month","الشهر")}</label><select id="psM">${ms.map(x=>`<option value="${x}"${x===m?" selected":""}>${esc(monthName(x))}</option>`).join("")}</select></div></div>
+ <p class="hint">${iss.length?`✔ ${tr("Payslips issued","القسائم صادرة")}: ${iss.length} · ${esc(String(iss[0].issuedAt||"").slice(0,10))}${iss[0].issuedBy?" · "+esc(iss[0].issuedBy):""}${iss.length<R.length?` · <b>${R.length-iss.length} ${tr("changed / new – issue again","معدّلة / جديدة – أصدر مرة أخرى")}</b>`:""}`:tr("Draft – employees cannot see the payslips of this month yet.","مسودة – لا يرى الموظفون قسائم هذا الشهر بعد.")}</p>
+ ${rcKpis([[tr("Total earnings","إجمالي الاستحقاقات"),T.g],[tr("Total deductions","إجمالي الخصومات"),T.d],[tr("Net salaries","صافي الرواتب"),T.n],[tr("Paid in cash (net)","يُدفع نقداً (صافي)"),T.cash],[tr("Company cost incl. GOSI, medical, fees","تكلفة الشركة شاملة التأمينات والطبي والرسوم"),T.c]])}
+ <div class="btns" style="margin:0"><button class="b l sm" id="psPrev">${tr("Copy from previous month","نسخ من الشهر السابق")}</button><button class="b l sm" id="psAll">${tr("Print / PDF all payslips","طباعة / PDF كل القسائم")}</button></div></div>
+ <div class="card" style="overflow-x:auto">${E.length?`<table class="t" id="psT"><tr><th>${tr("Emp. No.","الرقم")}</th><th>${tr("Name","الاسم")}</th>${PS_EARN.map(([,en,ar])=>hd(en,ar,"#0E7490")).join("")}${hd("OT hours","ساعات إضافية","#0E7490")}${hd("OT rate / h","سعر الساعة","#0E7490")}${PS_DED.map(([,en,ar])=>hd(en,ar,"#9C2B23")).join("")}${hd("Net salary","صافي الراتب")}<th>${tr("Payment","الدفع")}</th><th>${tr("Bank","البنك")}</th><th>IBAN</th>${PS_CO.map(([,en,ar])=>hd(en,ar,"#475569")).join("")}<th>${tr("Note","ملاحظة")}</th><th></th></tr>
+ ${E.map(e=>{const r=psRec(m,e.no)||{};return `<tr data-emp="${esc(e.no)}"><td class="en">${esc(e.no)}</td><td><b>${esc(e.name||"")}</b><div class="hint">${esc([e.dept,e.site].filter(Boolean).join(" · "))}</div></td>${PS_EARN.map(([f])=>`<td>${inp(e.no,f,r[f])}</td>`).join("")}<td>${inp(e.no,"otH",r.otH,60)}</td><td>${inp(e.no,"otRate",r.otRate,60)}</td>${PS_DED.map(([f])=>`<td>${inp(e.no,f,r[f])}</td>`).join("")}<td class="num" data-net style="font-weight:800"></td><td>${sel(e.no,r.pay)}</td><td>${txt(e.no,"bank",r.bank,110)}</td><td>${txt(e.no,"iban",r.iban,190)}</td>${PS_CO.map(([f])=>`<td>${inp(e.no,f,r[f])}</td>`).join("")}<td>${txt(e.no,"note",r.note,140)}</td><td>${r.id?`<button class="b l sm" data-ps="${esc(r.id)}">${tr("Payslip","القسيمة")}</button>`:""}${r.issued?` <span class="tag g">${tr("issued","صادرة")}</span>`:""}</td></tr>`;}).join("")}</table>
+ <div class="btns"><span class="hint">${tr("Empty boxes count as 0. A row left completely empty is not saved. Bank transfer: bank and IBAN; cash: leave them empty – the cash payslip has a “received in cash” signature line.","الخانات الفارغة = 0. الصف الفارغ بالكامل لا يُحفظ. التحويل البنكي: البنك والآيبان؛ النقد: اتركهما فارغين – قسيمة النقد فيها سطر توقيع «استلمت نقداً».")}</span><span style="flex:1"></span><button class="b" style="background:#0E7490" id="psSave">${tr("Save payroll of","حفظ رواتب")} ${esc(monthName(m))}</button><button class="b" style="background:#BE185D" id="psIssue">${tr("Issue payslips of","إصدار قسائم")} ${esc(monthName(m))}</button></div>`
+ :`<div class="empty">${tr("No employees in the Hub yet – the employee list comes from HR (Employees).","لا يوجد موظفون في المنصة بعد – قائمة الموظفين تأتي من الموارد البشرية.")}</div>`}</div>`;};
+BIND.payroll=()=>{$("#psM").onchange=e=>{PS_M=e.target.value;render();};const T=$("#psT"),m=PS_M;
+ const rowRec=tr=>{const o={};tr.querySelectorAll("[data-f]").forEach(i=>{o[i.dataset.f]=i.value;});return o;};
+ const calc=()=>{if(!T)return;T.querySelectorAll("tr[data-emp]").forEach(r=>{const o=rowRec(r);r.querySelector("[data-net]").textContent=Object.keys(o).some(k=>!["pay"].includes(k)&&String(o[k]).trim()!=="")?money(psNet(o)):"";});};
+ if(T){T.addEventListener("input",calc);calc();}
+ document.querySelectorAll("[data-ps]").forEach(b=>b.onclick=()=>{const r=(D.payroll||[]).find(x=>x.id===b.dataset.ps);if(r)psOpen([r],tr("Payslip","قسيمة راتب")+" "+r.emp+" – "+monthName(r.m),"PS-"+r.emp+"-"+r.m);});
+ $("#psAll").onclick=()=>{const L=psRecs(m).filter(r=>psGross(r)>0).sort((a,b)=>String(psEmp(a.emp).name||a.emp).localeCompare(String(psEmp(b.emp).name||b.emp)));psOpen(L,tr("Payslips","قسائم الراتب")+" – "+monthName(m),"PS-ALL-"+m);};
+ $("#psPrev").onclick=()=>{if(!T)return;const d=new Date(m+"-15");d.setMonth(d.getMonth()-1);const pm=d.getFullYear()+"-"+String(d.getMonth()+1).padStart(2,"0");let n=0;
+  T.querySelectorAll("tr[data-emp]").forEach(r=>{const p=psRec(pm,r.dataset.emp);if(!p)return;r.querySelectorAll("[data-f]").forEach(i=>{const f=i.dataset.f;if(["otH","abs","othD","note"].includes(f))return;if(String(i.value).trim()===""&&p[f]!==undefined&&p[f]!=="")i.value=p[f];});n++;});
+  calc();toast(n?tr("Copied from ","نُسخت من ")+monthName(pm)+tr(" (overtime, absence and other deductions left empty) – check and Save."," (الإضافي والغياب والخصومات الأخرى فارغة) – راجع واحفظ."):tr("Nothing saved in ","لا يوجد شيء محفوظ في ")+monthName(pm));};
+ const save=()=>{if(!T)return 0;D.payroll=D.payroll||[];let n=0,bad=false;const who=whoAmI(),at=new Date().toISOString();
+  T.querySelectorAll("tr[data-emp]").forEach(r=>{const no=r.dataset.emp,o=rowRec(r),nums=PS_EARN.concat(PS_DED,PS_CO).map(([f])=>f).concat(["otH","otRate"]);
+   const filled=nums.some(f=>String(o[f]).trim()!=="")||String(o.bank).trim()||String(o.iban).trim()||String(o.note).trim();let rec=psRec(m,no);if(!filled&&!rec)return;
+   nums.forEach(f=>{const v=String(o[f]).trim();if(v!==""&&!(+v>=0))bad=true;});if(bad)return;
+   const val={};nums.forEach(f=>{const v=String(o[f]).trim();val[f]=v===""?"":r2(+v);});val.pay=o.pay||"Bank transfer";val.bank=String(o.bank||"").trim();val.iban=String(o.iban||"").replace(/\s/g,"").toUpperCase();val.note=String(o.note||"").trim();
+   if(rec){const ch=Object.keys(val).some(k=>String(rec[k]===undefined?"":rec[k])!==String(val[k]));if(!ch)return;Object.assign(rec,val,{name:psEmp(no).name||rec.name||"",by:who,at});if(rec.issued)rec.issued=false;}
+   else{rec=Object.assign({id:m+"|"+no,m,emp:no,name:psEmp(no).name||""},val,{by:who,at});D.payroll.push(rec);}n++;});
+  if(bad){msg("err",ERR.qty());return -1;}if(n)persist();return n;};
+ const sv=$("#psSave");if(sv)sv.onclick=()=>{const n=save();if(n<0)return;render();msg("ok",n?"✔ "+tr("Payroll saved: ","تم حفظ الرواتب: ")+n:tr("Nothing changed.","لا يوجد تغيير."));};
+ const is=$("#psIssue");if(is)is.onclick=()=>{if(save()<0)return;const L=psRecs(m).filter(r=>psGross(r)>0&&!r.issued);if(!L.length){render();return msg("ok",tr("All payslips of this month are already issued.","كل قسائم هذا الشهر صادرة."));}
+  if(!confirm(tr("Issue ","إصدار ")+L.length+tr(" payslips of "," قسيمة لشهر ")+monthName(m)+tr("? Each employee will then see their own payslip in “My payslips”.","؟ سيرى كل موظف قسيمته في «قسائم راتبي».")))return;
+  const who=whoAmI(),at=new Date().toISOString();L.forEach(r=>{r.issued=true;r.issuedAt=at;r.issuedBy=who;});persist();render();msg("ok","✔ "+L.length+" "+tr("payslips issued.","قسيمة صدرت."));};};
+
+/* My payslips: the signed-in person's own issued payslips (matched by name or e-mail with the employee list) */
+const psNorm=s=>String(s||"").toLowerCase().replace(/\s+/g," ").trim();
+function psMe(){const nm=psNorm(whoAmI()),em=psNorm(typeof M365!=="undefined"&&M365.user&&M365.user.email);return (D.emps||[]).find(e=>e&&((nm&&(psNorm(e.name)===nm||psNorm(e.hubUser)===nm||psNorm(e.nameAr)===nm))||(em&&psNorm(e.email)===em)));}
+VIEWS.myPay=()=>{const me=psMe(),L=me?(D.payroll||[]).filter(r=>!r.deleted&&r.issued&&String(r.emp)===String(me.no)).sort((a,b)=>b.m.localeCompare(a.m)):[];
+ return head(tr("My payslips","قسائم راتبي"),tr("Your own payslips, once HR has issued them. Only you see this list.","قسائم راتبك بعد أن يصدرها قسم الموارد البشرية. هذه القائمة لك فقط."))+
+ `<div class="card">${!me?`<div class="empty">${tr("Your Hub user (","مستخدمك في المنصة (")}<b>${esc(whoAmI())}</b>${tr(") is not linked to an employee yet – ask HR to check that your name in the employee list is the same as your Hub name.",") غير مرتبط بموظف بعد – اطلب من الموارد البشرية التأكد من أن اسمك في قائمة الموظفين مطابق لاسمك في المنصة.")}</div>`
+ :L.length?`<table class="t"><tr><th>${tr("Month","الشهر")}</th><th class="num">${tr("Total earnings","إجمالي الاستحقاقات")}</th><th class="num">${tr("Deductions","الخصومات")}</th><th class="num">${tr("Net salary","صافي الراتب")}</th><th>${tr("Paid by","طريقة الدفع")}</th><th></th></tr>${L.map(r=>`<tr><td>${esc(monthName(r.m))}</td><td class="num">${money(psGross(r))}</td><td class="num">${money(psDedT(r))}</td><td class="num"><b>${money(psNet(r))}</b></td><td>${r.pay==="Cash"?tr("Cash","نقداً"):tr("Bank transfer","تحويل بنكي")}</td><td><button class="b l sm" data-myps="${esc(r.id)}">${tr("View / print","عرض / طباعة")}</button></td></tr>`).join("")}</table>`
+ :`<div class="empty">${tr("No payslips issued for you yet.","لا توجد قسائم صادرة لك بعد.")}</div>`}</div>`;};
+BIND.myPay=()=>{const me=psMe();document.querySelectorAll("[data-myps]").forEach(b=>b.onclick=()=>{const r=(D.payroll||[]).find(x=>x.id===b.dataset.myps);if(r&&me&&String(r.emp)===String(me.no)&&r.issued)psOpen([r],tr("Payslip","قسيمة راتب")+" – "+monthName(r.m),"PS-"+r.emp+"-"+r.m);});};
 </script>
 </body>
 </html>
