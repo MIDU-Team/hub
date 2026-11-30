@@ -4248,7 +4248,7 @@ const poWarn=u=>u.pct>=0.8||(u.monthsLeft!==null&&u.monthsLeft<2);   /* 80 % use
 const poAlerts=()=>(D.pos||[]).filter(p=>!p.cancelled&&!p.rej&&!p.renewed).map(p=>({p,u:poUse(p)})).filter(({u})=>u.val>0&&(u.ceiling?poWarn(u):u.pct>1.0001));
 const poAlertTxt=({p,u})=>`${u.pct>=1?"⛔":"⚠"} <b>${esc(p.no)}</b> – ${esc(p.sup)}: ${tr("used","مستخدم")} <b>${money(u.used)}</b> ${tr("of","من")} ${money(u.val)} SAR (${Math.round(u.pct*100)}%, ${u.src==="readings"?tr("from the daily readings","من القراءات اليومية"):tr("invoices","الفواتير")})${u.pct>=1?" – "+tr("the PO total is reached: the next invoice will be over the PO","تم بلوغ قيمة أمر الشراء: الفاتورة التالية ستتجاوزه"):u.monthsLeft!==null?" – "+tr("about","حوالي")+" "+(Math.round(u.monthsLeft*10)/10)+" "+tr("month(s) left at the current rate","شهر متبقٍ بالمعدل الحالي"):""}. <b>${tr("Renew / increase the PO before the supplier's next invoice.","جدّد / زِد أمر الشراء قبل فاتورة المورد التالية.")}</b>`;
 const poAlertBox=()=>{const A=poAlerts();return A.length?`<div class="banner" style="background:${A.some(x=>x.u.pct>=1)?"#FEF2F2":"#FFFBEB"};border-color:${A.some(x=>x.u.pct>=1)?"#DC2626":"#F59E0B"};color:#7C2D12">${A.map(poAlertTxt).join("<br>")}</div>`:"";};
-{const V=VIEWS.home;if(V)VIEWS.home=()=>{const h=V();try{const b=(typeof whIsAdmin==="function"&&whIsAdmin())||(typeof M365!=="undefined"&&M365.can&&M365.can("po"))?poAlertBox():"";if(!b)return h;const i=h.indexOf('<div class="card">');return i<0?b+h:h.slice(0,i)+b+h.slice(i);}catch(e){return h;}};}
+{const V=VIEWS.home;if(V)VIEWS.home=()=>{const h=V();try{const b=hubRemindFor(["logistics","procurement"])?poAlertBox():"";if(!b)return h;const i=h.indexOf('<div class="card">');return i<0?b+h:h.slice(0,i)+b+h.slice(i);}catch(e){return h;}};}
 {const V=VIEWS.capex;VIEWS.capex=()=>{const h=V(),b=poAlertBox(),i=h.indexOf('<div class="card">');return !b?h:i<0?b+h:h.slice(0,i)+b+h.slice(i);};}
 {const V=VIEWS.po;if(V)VIEWS.po=()=>{let h=V();(D.pos||[]).forEach(p=>{const u=poUse(p);if(!u.val||!(u.ceiling||u.pct>1.0001))return;const k=`<b>${p.no}</b>`,i=h.indexOf(k);if(i<0)return;
  const w=u.ceiling&&poWarn(u),c=u.pct>=1?"background:#FEE2E2;color:#991B1B":w?"background:#FEF3C7;color:#92400E":"background:#ECFDF5;color:#065F46";
@@ -4916,6 +4916,61 @@ function prOffDlg(p){const opt=["WhatsApp","E-mail","Paper (hand signed)","Other
   persist();$("#ov").classList.remove("on");render();toast("✔ "+p.no+" "+(send?tr("approved and sent to Procurement","اعتُمد وأُرسل للمشتريات"):tr("PD approval recorded","تم تسجيل اعتماد مدير المشروع")));};}
 const prCanRecOff=()=>!prIsPD()&&typeof LOCAL!=="undefined"&&(LOCAL.roles||[]).map(r=>String(r).toLowerCase()).includes("admin");
 {const B=BIND.pr;BIND.pr=()=>{B&&B();if(!prCanRecOff())return;document.querySelectorAll("button[data-pback]").forEach(b=>{const p=D.prs.find(x=>x.no===b.dataset.pback);if(!p||p.status!=="PD"||p.pd||b.parentNode.querySelector("[data-proff]"))return;const n=document.createElement("button");n.className="b g sm";n.dataset.proff=p.no;n.textContent="✔ "+tr("Record PD approval (signed copy)","تسجيل اعتماد مدير المشروع (نسخة موقّعة)");n.onclick=()=>prOffDlg(p);b.parentNode.insertBefore(n,b);b.parentNode.insertBefore(document.createTextNode(" "),b);});};}
+/* ===================== Update 122: Requests to me – a reminder list, separate from PRs (Azzam, 30 Nov 2026) =====================
+   Every time someone asks for something (e-mail, WhatsApp, in person) it is written here: who, what, when, how.
+   Status: PR to do → Ordered / in PR → Received → Handed over (or Cancelled). Nothing here changes a PR.
+   Reminders: a banner on Home (PRs still to do, items to hand over, requests older than 14 days), a red count on the menu,
+   and on the GRN screen the list of people waiting. When a GRN after the request date has an item whose name matches
+   the request, the request shows "📦 Received? GRN-…" so you know whom to hand it to. Saved in 03 Procurement/_data/reqs.json. */
+KEYS.reqs=r=>r.id;D.reqs=D.reqs||[];
+if(typeof COLL_AREA!=="undefined")COLL_AREA.reqs="pr";
+if(typeof LOCAL_COLLS!=="undefined"&&!LOCAL_COLLS.includes("reqs"))LOCAL_COLLS.push("reqs");
+const RQ_ST=[["todo","PR to do","طلب شراء مطلوب"],["ordered","Ordered / in PR","تم الطلب / في طلب شراء"],["recv","Received – to hand over","وصل – للتسليم"],["done","Handed over","تم التسليم"],["drop","Cancelled","ملغى"]];
+const rqStL=s=>{const x=RQ_ST.find(r=>r[0]===s)||RQ_ST[0];return tr(x[1],x[2]);};
+const rqMe=()=>String((typeof apMe==="function"&&apMe())||"").trim().toLowerCase();
+const rqLive=()=>(D.reqs||[]).filter(r=>r&&!r.deleted&&(!r.to||String(r.to).trim().toLowerCase()===rqMe()));   /* each person sees only the requests made to them */
+const rqOpen=()=>rqLive().filter(r=>r.st!=="done"&&r.st!=="drop");
+const rqAge=r=>Math.max(0,Math.round((new Date(today())-new Date(r.date||today()))/864e5));
+const RQ_STOP=new Set(["with","from","office","pcs","sets","unit","units","need","needs","please","each","pair","pairs","piece","pieces","for","and","the","use"]);
+const rqWords=s=>String(s||"").toLowerCase().split(/[^a-z0-9؀-ۿ]+/).filter(w=>w.length>=4&&!RQ_STOP.has(w));
+const rqGrnHits=r=>{const W=rqWords(r.what);if(!W.length)return [];return (D.docs||[]).filter(d=>d&&d.type==="GRN"&&String(d.date||"")>=String(r.date||"")).filter(d=>(d.lines||[]).some(l=>{const it=typeof item==="function"?item(l.code):null;const t=(String(l.code||"")+" "+String((it&&it.desc)||l.desc||"")).toLowerCase();return W.some(w=>t.includes(w));})).map(d=>d.no);};
+const rqCanSee=()=>true;   /* personal list: everyone has one, and sees only their own */
+let RQ_ALL=false;
+VIEWS.reqs=()=>{const L=rqLive(),show=(RQ_ALL?L:L.filter(r=>r.st!=="done"&&r.st!=="drop")).slice().sort((a,b)=>String(a.date||"").localeCompare(String(b.date||"")));
+ const via=["E-mail","WhatsApp","In person","Phone","Teams"];
+ return head(tr("Requests to me","الطلبات الموجهة لي"),tr("Write down every request people send you – e-mail, WhatsApp or in person – so nothing is forgotten. This list is separate from PRs. When an item that matches a request is received in a GRN, the request shows it, so you know whom to hand it to.","سجّل كل طلب يصلك – بريد أو واتساب أو شخصياً – حتى لا يُنسى. هذه القائمة منفصلة عن طلبات الشراء. عند استلام صنف مطابق في GRN يظهر ذلك على الطلب لتعرف لمن تسلّمه."))+
+ `<div class="card"><h2>${tr("New request","طلب جديد")}</h2><div class="fg">${fld("rqWho",tr("Requested by","مقدم الطلب"),{req:true,list:"rqWhoL"})}${fld("rqWhat",tr("What (item and quantity)","المطلوب (الصنف والكمية)"),{req:true,w:"w2",ph:"e.g. 1 wireless keyboard + mouse"})}${fld("rqDate",tr("Date asked","تاريخ الطلب"),{type:"date",val:today()})}
+ <div class="f"><label for="rqVia">${tr("How","الوسيلة")}</label><select id="rqVia">${via.map(v=>`<option>${v}</option>`).join("")}</select></div>${fld("rqNote",tr("Note (e-mail subject, PR no. …)","ملاحظة (موضوع البريد، رقم الطلب …)"),{w:"w2"})}</div>
+ <button class="b" id="rqAdd">＋ ${tr("Add request","إضافة الطلب")}</button></div>
+ <div class="card"><div style="display:flex;gap:10px;align-items:center;margin-bottom:8px;flex-wrap:wrap"><h2 style="margin:0;flex:1">${tr("Requests","الطلبات")} (${show.length})</h2><label style="font-size:13px"><input type="checkbox" id="rqAll"${RQ_ALL?" checked":""}> ${tr("Show handed over / cancelled","إظهار المسلّمة والملغاة")}</label></div>
+ <table class="t"><tr><th>${tr("Date","التاريخ")}</th><th>${tr("Requested by","مقدم الطلب")}</th><th>${tr("What","المطلوب")}</th><th>${tr("How","الوسيلة")}</th><th>${tr("Note","ملاحظة")}</th><th>${tr("Status","الحالة")}</th><th></th></tr>
+ ${show.map(r=>{const age=rqAge(r),open=r.st!=="done"&&r.st!=="drop",old=open&&age>14,hits=open&&r.st!=="recv"?rqGrnHits(r):[];
+  return `<tr${old?' style="background:#FEF2F2"':""}><td class="en" style="white-space:nowrap">${esc(r.date||"")}${open?`<div class="hint"${old?' style="color:#D2463C;font-weight:700"':""}>${age} ${tr("days","يوم")}</div>`:""}</td><td class="en"><b>${esc(r.who)}</b></td><td class="en">${esc(r.what)}${hits.length?`<div style="margin-top:4px">${tag("📦 "+tr("Received?","وصل؟")+" "+hits.join(", "),"g")}</div>`:""}</td><td class="en">${esc(r.via||"")}</td>
+  <td><input class="en" data-rqn="${esc(r.id)}" value="${esc(r.note||"")}" style="width:100%;min-width:150px"></td><td><select data-rqs="${esc(r.id)}">${RQ_ST.map(s=>`<option value="${s[0]}"${s[0]===(r.st||"todo")?" selected":""}>${esc(tr(s[1],s[2]))}</option>`).join("")}</select></td>
+  <td style="white-space:nowrap">${open?`<button class="b l sm" data-rqmds="${esc(r.id)}">⬆ ${tr("Hand over (MDS)","تسليم (MDS)")}</button> `:""}<button class="b r sm" data-rqdel="${esc(r.id)}" title="${tr("Delete","حذف")}">✕</button></td></tr>`;}).join("")||`<tr><td colspan="7" class="hint">${tr("No open requests.","لا توجد طلبات مفتوحة.")}</td></tr>`}</table></div>`+dl("rqWhoL",[...new Set((D.emps||[]).map(e=>e.name).concat(rqLive().map(r=>r.who)).filter(Boolean))]);};
+BIND.reqs=()=>{$("#rqAll").onchange=e=>{RQ_ALL=e.target.checked;render();};
+ $("#rqAdd").onclick=()=>{const who=$("#rqWho").value.split("|")[0].trim(),what=$("#rqWhat").value.trim();if(!who||!what)return msg("err",ERR.req());
+  const r={id:"RQ-"+Date.now().toString(36),date:$("#rqDate").value||today(),who,what,via:$("#rqVia").value,note:$("#rqNote").value.trim(),st:"todo",to:typeof apMe==="function"?apMe():"",by:typeof apMe==="function"?apMe():"",created:new Date().toISOString()};
+  D.reqs=[...(D.reqs||[]),r];persist();render();toast("✔ "+tr("Request saved","تم حفظ الطلب")+" – "+who);};
+ document.querySelectorAll("[data-rqs]").forEach(s=>s.onchange=()=>{const r=(D.reqs||[]).find(x=>x.id===s.dataset.rqs);if(!r)return;r.st=s.value;r.stOn=today();persist();render();toast("✔ "+r.who+" – "+rqStL(r.st));});
+ document.querySelectorAll("[data-rqn]").forEach(i=>i.onchange=()=>{const r=(D.reqs||[]).find(x=>x.id===i.dataset.rqn);if(!r)return;r.note=i.value.trim();persist();toast("✔");});
+ document.querySelectorAll("[data-rqdel]").forEach(b=>b.onclick=()=>{const r=(D.reqs||[]).find(x=>x.id===b.dataset.rqdel);if(!r||!confirm(tr("Delete this request?","حذف هذا الطلب؟")))return;r.deleted=true;persist();render();});
+ document.querySelectorAll("[data-rqmds]").forEach(b=>b.onclick=()=>{const r=(D.reqs||[]).find(x=>x.id===b.dataset.rqmds);if(!r)return;go("mds");toast(tr("Issue to","اصرف إلى")+": "+r.who+" – "+r.what+". "+tr("Then set the request to “Handed over”.","ثم اجعل حالة الطلب «تم التسليم»."));});};
+/* reminders: Home banner, GRN banner, menu count */
+const rqBanner=()=>{if(!rqCanSee())return "";const O=rqOpen();if(!O.length)return "";const todo=O.filter(r=>(r.st||"todo")==="todo").length,recv=O.filter(r=>r.st==="recv").length,arr=O.filter(r=>r.st!=="recv"&&rqGrnHits(r).length).length,old=O.filter(r=>rqAge(r)>14).length;
+ const first=O.slice().sort((a,b)=>String(a.date||"").localeCompare(String(b.date||"")))[0];
+ return `<div class="banner" style="background:#FFF7E6;border-color:#D9961A;color:#7A4B00;display:flex;gap:10px;align-items:center;flex-wrap:wrap"><span style="flex:1">🔔 <b>${O.length} ${tr("requests waiting","طلبات بانتظارك")}</b>${todo?` · ${todo} ${tr("PR to do","طلب شراء مطلوب")}`:""}${recv?` · ${recv} ${tr("to hand over","للتسليم")}`:""}${arr?` · <b>📦 ${arr} ${tr("may have arrived","ربما وصلت")}</b>`:""}${old?` · <b style="color:#D2463C">${old} ${tr("older than 14 days","أقدم من 14 يوماً")}</b>`:""}<br><span class="hint en">${tr("Oldest","الأقدم")}: ${esc(first.who)} – ${esc(first.what)} (${rqAge(first)} ${tr("days","يوم")})</span></span><button class="b sm" onclick="go('reqs')">${tr("Open requests","فتح الطلبات")}</button></div>`;};
+{const H=VIEWS.home;VIEWS.home=()=>{const h=H(),b=rqBanner();if(!b)return h;const i=h.indexOf('<p class="sub">');if(i<0)return b+h;const j=h.indexOf("</p>",i);return j<0?b+h:h.slice(0,j+4)+b+h.slice(j+4);};}
+{const G=VIEWS.grn;if(G)VIEWS.grn=()=>{const h=G();if(!rqCanSee())return h;const O=rqOpen().filter(r=>r.st!=="recv");if(!O.length)return h;
+ const b=`<div class="banner" style="background:#EEF6FF;border-color:#93C5FD;color:#1E3A5F"><span>🔔 <b>${tr("People waiting for items","أشخاص بانتظار أصناف")}:</b> ${O.slice(0,8).map(r=>`${esc(r.who)} – ${esc(r.what)}`).join(" · ")}${O.length>8?" …":""} · <a href="#" onclick="go('reqs');return false">${tr("Requests to me","الطلبات الموجهة لي")}</a></span></div>`;
+ const i=h.indexOf('<p class="sub">');if(i<0)return b+h;const j=h.indexOf("</p>",i);return j<0?b+h:h.slice(0,j+4)+b+h.slice(j+4);};}
+if(typeof VIEW_AREA!=="undefined")VIEW_AREA.reqs="pr";
+if(typeof M365_ROLES!=="undefined")Object.keys(M365_ROLES).forEach(k=>{if(Array.isArray(M365_ROLES[k])&&!M365_ROLES[k].includes("reqs"))M365_ROLES[k].push("reqs");});
+{const N3=NAV;NAV=()=>{const n=N3();if(n.some(x=>x[1]==="reqs"))return n;const i=n.findIndex(x=>x[1]==="pr");const c=rqCanSee()?rqOpen().length:0;
+ const it=[1,"reqs","🔔","#7C3AED",tr("Requests to me","الطلبات الموجهة لي")+(c?` <b style="background:#D2463C;color:#fff;border-radius:9px;padding:0 6px;font-size:11px">${c}</b>`:"")];if(i>-1)n.splice(i,0,it);else n.push(it);return n;};}
+/* Reminders only for the people whose work they are (Azzam, 30 Nov 2026): the PO-limit warning on Home was shown to everyone who can
+   open POs – Management can open every screen, so Basel saw it too. Now only admins, Logistics and Procurement get it on Home. */
+function hubRemindFor(roles){try{const R=((typeof LOCAL!=="undefined"&&LOCAL.connected&&LOCAL.roles)||(typeof M365!=="undefined"&&M365.signedIn&&M365.roles)||[]).map(r=>String(r).trim().toLowerCase());return R.includes("admin")||roles.some(r=>R.includes(r));}catch(e){return false;}}
 /* ===================== Update 117: Microsoft 365 connection TEST mode =====================
    Opens only with the link  https://midu-team.github.io/hub/?m365test  – nobody else is affected.
    It signs in with the app registration from IT, shows which permissions were granted and whether the
