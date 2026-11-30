@@ -12,48 +12,48 @@
    so local.js works unchanged. Turned on per PC with "☁ Connect with Microsoft"
    (remembered in localStorage "midu-sp"); "Close folder" turns it off again.
    ========================================================================== */
-const SPF = {
+const HUBSP = {
   on: false, app: null, acc: null, drive: "", err: "",
   clientId: "a33dabca-cf36-4556-b493-426d16d6f26b",
   tenantId: (typeof M365_CONFIG !== "undefined" && M365_CONFIG.tenantId) || "464e5e59-26fe-4715-ac16-9efb6ccf733f",
   site: "mblaec.sharepoint.com:/sites/MIDULogistics", folder: "MIDU Hub Data",
   scopes: ["User.Read", "Sites.Selected"]
 };
-SPF.flag = () => { try { return localStorage.getItem("midu-sp") === "1"; } catch (e) { return false; } };
-SPF.setFlag = v => { try { v ? localStorage.setItem("midu-sp", "1") : localStorage.removeItem("midu-sp"); } catch (e) {} };
+HUBSP.flag = () => { try { return localStorage.getItem("midu-sp") === "1"; } catch (e) { return false; } };
+HUBSP.setFlag = v => { try { v ? localStorage.setItem("midu-sp", "1") : localStorage.removeItem("midu-sp"); } catch (e) {} };
 
 /* ---------- sign-in ---------- */
-SPF.msal = async function () {
-  if (SPF.app) return SPF.app;
+HUBSP.msal = async function () {
+  if (HUBSP.app) return HUBSP.app;
   if (typeof msal === "undefined") throw new Error("Microsoft sign-in library not loaded.");
-  SPF.app = new msal.PublicClientApplication({
-    auth: { clientId: SPF.clientId, authority: "https://login.microsoftonline.com/" + SPF.tenantId, redirectUri: location.origin + location.pathname },
+  HUBSP.app = new msal.PublicClientApplication({
+    auth: { clientId: HUBSP.clientId, authority: "https://login.microsoftonline.com/" + HUBSP.tenantId, redirectUri: location.origin + location.pathname },
     cache: { cacheLocation: "localStorage" }
   });
-  if (SPF.app.initialize) await SPF.app.initialize();
-  const r = await SPF.app.handleRedirectPromise().catch(e => { console.warn("[hub] sign-in", e); SPF.err = e.errorMessage || e.message; return null; });
-  if (r && r.account) SPF.setFlag(true);
-  SPF.acc = (r && r.account) || SPF.app.getAllAccounts()[0] || null;
-  if (SPF.acc) SPF.app.setActiveAccount(SPF.acc);
-  return SPF.app;
+  if (HUBSP.app.initialize) await HUBSP.app.initialize();
+  const r = await HUBSP.app.handleRedirectPromise().catch(e => { console.warn("[hub] sign-in", e); HUBSP.err = e.errorMessage || e.message; return null; });
+  if (r && r.account) HUBSP.setFlag(true);
+  HUBSP.acc = (r && r.account) || HUBSP.app.getAllAccounts()[0] || null;
+  if (HUBSP.acc) HUBSP.app.setActiveAccount(HUBSP.acc);
+  return HUBSP.app;
 };
-SPF.token = async function () {
-  const app = await SPF.msal(); const req = { scopes: SPF.scopes, account: SPF.acc };
+HUBSP.token = async function () {
+  const app = await HUBSP.msal(); const req = { scopes: HUBSP.scopes, account: HUBSP.acc };
   try { const r = await app.acquireTokenSilent(req); if (r && r.accessToken) return r.accessToken; throw new Error("empty token"); }
   catch (e) { await app.acquireTokenRedirect(req); throw new Error("Signing in again with Microsoft …"); }
 };
 /** Button "☁ Connect with Microsoft": sign in (once), then open MIDU Hub Data from SharePoint. */
-SPF.connect = async function () {
-  await SPF.msal(); SPF.setFlag(true);
-  if (!SPF.acc) { await SPF.app.loginRedirect({ scopes: SPF.scopes, prompt: "select_account" }); return; }
+HUBSP.connect = async function () {
+  await HUBSP.msal(); HUBSP.setFlag(true);
+  if (!HUBSP.acc) { await HUBSP.app.loginRedirect({ scopes: HUBSP.scopes, prompt: "select_account" }); return; }
   location.reload();
 };
 
 /* ---------- Microsoft Graph ---------- */
-SPF.g = async function (method, url, body, opt = {}) {
+HUBSP.g = async function (method, url, body, opt = {}) {
   const full = /^https:/.test(url) ? url : "https://graph.microsoft.com/v1.0" + url;
   for (let i = 0; i < 6; i++) {
-    const headers = { Authorization: "Bearer " + await SPF.token() };
+    const headers = { Authorization: "Bearer " + await HUBSP.token() };
     let payload = body;
     if (body !== undefined && !(body instanceof Blob) && !(body instanceof ArrayBuffer)) { headers["Content-Type"] = "application/json"; payload = JSON.stringify(body); }
     if (opt.type) headers["Content-Type"] = opt.type;
@@ -76,19 +76,19 @@ const SP_SEL = "$select=id,name,folder,file,size,lastModifiedDateTime,parentRefe
 
 /* ---------- folder / file handles (same shape as the browser's) ---------- */
 class SPDir {
-  constructor(it) { this.kind = "directory"; this.name = it.name; this.id = it.id; this.drive = (it.parentReference && it.parentReference.driveId) || SPF.drive; this.sp = true; }
+  constructor(it) { this.kind = "directory"; this.name = it.name; this.id = it.id; this.drive = (it.parentReference && it.parentReference.driveId) || HUBSP.drive; this.sp = true; }
   async queryPermission() { return "granted"; }
   async requestPermission() { return "granted"; }
   async isSameEntry(o) { return !!o && o.id === this.id; }
   async _child(name) {
-    try { return await SPF.g("GET", `/drives/${this.drive}/items/${this.id}:/${spEnc(name)}?${SP_SEL}`); }
+    try { return await HUBSP.g("GET", `/drives/${this.drive}/items/${this.id}:/${spEnc(name)}?${SP_SEL}`); }
     catch (e) { if (e.status === 404) return null; throw e; }
   }
   async getDirectoryHandle(name, o = {}) {
     let it = await this._child(name);
     if (!it) {
       if (!o.create) throw spNotFound(name);
-      try { it = await SPF.g("POST", `/drives/${this.drive}/items/${this.id}/children`, { name, folder: {}, "@microsoft.graph.conflictBehavior": "fail" }); }
+      try { it = await HUBSP.g("POST", `/drives/${this.drive}/items/${this.id}/children`, { name, folder: {}, "@microsoft.graph.conflictBehavior": "fail" }); }
       catch (e) { if (e.status === 409) it = await this._child(name); else throw e; }
     }
     if (!it.folder) throw spTypeErr(name);
@@ -102,12 +102,12 @@ class SPDir {
   }
   async removeEntry(name) {
     const it = await this._child(name); if (!it) throw spNotFound(name);
-    await SPF.g("DELETE", `/drives/${this.drive}/items/${it.id}`);
+    await HUBSP.g("DELETE", `/drives/${this.drive}/items/${it.id}`);
   }
   async *entries() {
     let u = `/drives/${this.drive}/items/${this.id}/children?$top=999&${SP_SEL}`;
     while (u) {
-      const j = await SPF.g("GET", u);
+      const j = await HUBSP.g("GET", u);
       for (const it of (j.value || [])) yield [it.name, it.folder ? new SPDir(it) : new SPFile(it, this)];
       u = j["@odata.nextLink"] || null;
     }
@@ -123,9 +123,9 @@ class SPFile {
   async isSameEntry(o) { return !!o && !!this.id && o.id === this.id; }
   async getFile() {
     if (!this.id) { const it = await this.parent._child(this.name); if (!it) throw spNotFound(this.name); this.id = it.id; }
-    const meta = await SPF.g("GET", `/drives/${this.drive}/items/${this.id}?$select=id,name,size,lastModifiedDateTime,file,@microsoft.graph.downloadUrl`);
+    const meta = await HUBSP.g("GET", `/drives/${this.drive}/items/${this.id}?$select=id,name,size,lastModifiedDateTime,file,@microsoft.graph.downloadUrl`);
     const url = meta["@microsoft.graph.downloadUrl"];
-    const r = url ? await fetch(url) : await SPF.g("GET", `/drives/${this.drive}/items/${this.id}/content`, undefined, { raw: true });
+    const r = url ? await fetch(url) : await HUBSP.g("GET", `/drives/${this.drive}/items/${this.id}/content`, undefined, { raw: true });
     if (!r.ok) throw new Error(this.name + ": SharePoint " + r.status);
     const blob = await r.blob();
     return new File([blob], this.name, { type: (meta.file && meta.file.mimeType) || blob.type || "", lastModified: Date.parse(meta.lastModifiedDateTime) || Date.now() });
@@ -135,15 +135,15 @@ class SPFile {
     return {
       async write(d) { if (d && typeof d === "object" && d.type === "write") d = d.data; if (d !== undefined && d !== null) parts.push(d); },
       async seek() {}, async truncate() {}, async abort() { parts.length = 0; },
-      async close() { const it = await SPF.upload(self.parent, self.name, new Blob(parts)); self.id = it.id; }
+      async close() { const it = await HUBSP.upload(self.parent, self.name, new Blob(parts)); self.id = it.id; }
     };
   }
 }
 /** Save a file into a SharePoint folder (simple upload ≤ 4 MB, upload session above). */
-SPF.upload = async function (dir, name, blob) {
+HUBSP.upload = async function (dir, name, blob) {
   const base = `/drives/${dir.drive}/items/${dir.id}:/${spEnc(name)}:`;
-  if (blob.size <= 4 * 1024 * 1024) return SPF.g("PUT", base + "/content", blob, { type: blob.type || "application/octet-stream" });
-  const s = await SPF.g("POST", base + "/createUploadSession", { item: { "@microsoft.graph.conflictBehavior": "replace" } });
+  if (blob.size <= 4 * 1024 * 1024) return HUBSP.g("PUT", base + "/content", blob, { type: blob.type || "application/octet-stream" });
+  const s = await HUBSP.g("POST", base + "/createUploadSession", { item: { "@microsoft.graph.conflictBehavior": "replace" } });
   const chunk = 10 * 320 * 1024; let last = null;
   for (let o = 0; o < blob.size; o += chunk) {
     const part = blob.slice(o, Math.min(o + chunk, blob.size));
@@ -154,10 +154,10 @@ SPF.upload = async function (dir, name, blob) {
   return last || {};
 };
 /** The MIDU Hub Data folder in SharePoint, as a folder handle. */
-SPF.rootDir = async function () {
-  const site = await SPF.g("GET", `/sites/${SPF.site}?$select=id`);
-  const drv = await SPF.g("GET", `/sites/${site.id}/drive?$select=id`); SPF.drive = drv.id;
-  const it = await SPF.g("GET", `/drives/${drv.id}/root:/${spEnc(SPF.folder)}?${SP_SEL}`);
+HUBSP.rootDir = async function () {
+  const site = await HUBSP.g("GET", `/sites/${HUBSP.site}?$select=id`);
+  const drv = await HUBSP.g("GET", `/sites/${site.id}/drive?$select=id`); HUBSP.drive = drv.id;
+  const it = await HUBSP.g("GET", `/drives/${drv.id}/root:/${spEnc(HUBSP.folder)}?${SP_SEL}`);
   return new SPDir(it);
 };
 
@@ -166,13 +166,13 @@ if (typeof LOCAL !== "undefined") {
   LOCAL.supported = LOCAL.supported || typeof msal !== "undefined";
   const SH = savedHandle;
   savedHandle = async function () {   // eslint-disable-line no-global-assign
-    if (SPF.flag()) {
-      try { await SPF.msal(); if (SPF.acc) { const d = await SPF.rootDir(); SPF.on = true; return d; } }
-      catch (e) { console.warn("[hub] SharePoint", e); SPF.err = e.message; }
+    if (HUBSP.flag()) {
+      try { await HUBSP.msal(); if (HUBSP.acc) { const d = await HUBSP.rootDir(); HUBSP.on = true; return d; } }
+      catch (e) { console.warn("[hub] SharePoint", e); HUBSP.err = e.message; }
       return null;
     }
     const h = await SH(); return h && typeof h.queryPermission === "function" ? h : null;
   };
   const DC = LOCAL.disconnect;
-  LOCAL.disconnect = async function () { SPF.setFlag(false); SPF.on = false; return DC(); };
+  LOCAL.disconnect = async function () { HUBSP.setFlag(false); HUBSP.on = false; return DC(); };
 }
