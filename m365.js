@@ -9,7 +9,8 @@
      savePdf(html, name, path)    → PDF into the document library, by month
      exportSheets(path, title, s) → Excel file (.xlsx) into the document library
      importAttendance()           → ZKTeco files from "05 HR/01 Attendance Inbox"
-   Sign-in: MSAL.js, delegated Graph permissions User.Read + Sites.ReadWrite.All.
+   Sign-in: MSAL.js, delegated Graph permissions User.Read + Sites.Selected
+   (IT grants the app Write on the MIDU Logistics site only).
    The page holds no data and no secrets — only the IDs in CONFIG below.
    ========================================================================== */
 
@@ -19,7 +20,7 @@ const M365_CONFIG = {
   tenantId: "464e5e59-26fe-4715-ac16-9efb6ccf733f", // Directory (tenant) ID
   site: "",   // set with the company SharePoint site when IT gives the client ID (was a personal OneDrive) // SharePoint site that holds the lists
   docRoot: "MIDU Logistics (Claude)/Hub Documents", // folder in that site's document library for PDFs and Excel files
-  scopes: ["User.Read", "Sites.ReadWrite.All"]
+  scopes: ["User.Read", "Sites.Selected"]          // IT approved Sites.Selected (30 Nov 2026): the app reaches only the site(s) IT granted – MIDU Logistics
 };
 
 /* Asset Register location → hub warehouse (approved 21 Nov 2026). First match wins. */

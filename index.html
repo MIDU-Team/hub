@@ -17,7 +17,7 @@
 <script src="vendor/jspdf.umd.min.js" defer></script>
 <script src="vendor/qrcode.js" defer></script>
 <script src="vendor/midu-label-logo.js" defer></script>
-<script src="m365.js?v=202611281800"></script>
+<script src="m365.js?v=202611301000"></script>
 <script src="local.js?v=202611282100"></script>
 <style>
 :root{--navy:#1B273D;--navy2:#2C3B57;--blue:#2F6FDE;--green:#1E9E6A;--amber:#D9961A;--red:#D2463C;--teal:#138A8A;--plum:#714B67;--ink:#1E2433;--muted:#5B6476;--line:#DDE2EA;--soft:#F2F4F8;--soft2:#E9EDF4;--bg:#F6F7FA}
@@ -4912,19 +4912,19 @@ const M365T_CLIENT="a33dabca-cf36-4556-b493-426d16d6f26b";
  <div style="display:flex;gap:6px;flex-wrap:wrap;margin-bottom:8px"><button id="m365tIn" class="b sm">1. Sign in with Microsoft</button><button id="m365tBasic" class="b l sm">Sign in (basic only)</button><button id="m365tW" class="b l sm">3. Test saving a file</button><button id="m365tCp" class="b l sm">Copy result</button></div>
  <pre id="m365tLog" style="white-space:pre-wrap;background:#F4F6F9;border-radius:8px;padding:8px;margin:0;font:12px/1.45 Consolas,monospace;min-height:60px">Press 1 to sign in.</pre>`;
  const mount=()=>{if(!document.getElementById("m365tBox"))document.body.appendChild(box);};if(document.body)mount();else addEventListener("DOMContentLoaded",mount);
- const scopes=["User.Read","Sites.ReadWrite.All"],redirectUri=location.origin+location.pathname;
+ const scopes=["User.Read","Sites.Selected"],redirectUri=location.origin+location.pathname;
  T.app=new msal.PublicClientApplication({auth:{clientId:M365T_CLIENT,authority:"https://login.microsoftonline.com/"+M365_CONFIG.tenantId,redirectUri},cache:{cacheLocation:"sessionStorage"}});
  const jwt=t=>{try{return JSON.parse(decodeURIComponent(escape(atob(t.split(".")[1].replace(/-/g,"+").replace(/_/g,"/")))));}catch(e){return {};}};
  const tok=async sc=>(await T.app.acquireTokenSilent({scopes:sc,account:T.acc})).accessToken;
  const G=async(url,t,opt={})=>{const r=await fetch(/^https:/.test(url)?url:"https://graph.microsoft.com/v1.0"+url,Object.assign({headers:Object.assign({Authorization:"Bearer "+t},opt.headers||{})},opt));const j=r.status===204?{}:await r.json().catch(()=>({}));if(!r.ok)throw new Error(r.status+" "+((j.error&&j.error.code)||"")+" – "+((j.error&&j.error.message)||""));return j;};
- const siteRef=()=>{const h=(((window.HUB_CFG||{}).links)||{}).hub||"";const m=/^https:\/\/([^/]+)(\/sites\/[^/]+)/i.exec(h);return m?m[1]+":"+m[2]+":":"";};
+ const siteRef=()=>{const h=(((window.HUB_CFG||{}).links)||{}).hub||"";const m=/^https:\/\/([^/]+)(\/sites\/[^/]+)/i.exec(h);return m?m[1]+":"+m[2]+":":"mblaec.sharepoint.com:/sites/MIDULogistics:";};
  async function diag(){out("");out("Signed in as: "+T.acc.name+" <"+T.acc.username+">");
-  let t;try{t=await tok(scopes);const p=jwt(t);out("✔ Permissions granted to the Hub: "+(p.scp||"(none)"));}catch(e){out("✘ Could not get the full permissions ("+e.message+")");try{t=await tok(["User.Read"]);out("  Basic sign-in works; Sites permission is missing or not approved by an admin.");}catch(e2){out("✘ "+e2.message);return;}}
+  let t;try{t=await tok(scopes);const p=jwt(t);out("✔ Permissions granted to the Hub: "+(p.scp||"(none)"));}catch(e){out("✘ Could not get the full permissions ("+e.message+")");try{t=await tok(["User.Read"]);out("  Basic sign-in works; Sites.Selected is missing or not approved by an admin.");}catch(e2){out("✘ "+e2.message);return;}}
   try{const me=await G("/me?$select=displayName,mail",t);out("✔ Read your profile: "+me.displayName+" ("+me.mail+")");}catch(e){out("✘ Profile: "+e.message);}
   let ref=siteRef(),site=null;
   if(!ref){out("… Site address not loaded yet (open the MIDU Hub Data folder first, or it searches).");try{const s=await G("/sites?search=MIDU%20Logistics&$select=id,displayName,webUrl",t);out("  Search found: "+((s.value||[]).map(x=>x.displayName).join(", ")||"nothing"));site=(s.value||[]).find(x=>/logistics/i.test(x.displayName))||null;}catch(e){out("✘ Site search: "+e.message);}}
   else{try{site=await G("/sites/"+ref+"?$select=id,displayName,webUrl",t);}catch(e){out("✘ Open MIDU Logistics site: "+e.message);}}
-  if(!site){out("✘ Cannot reach the MIDU Logistics site with these permissions.");return;}
+  if(!site){out("✘ Cannot reach the MIDU Logistics site. With Sites.Selected, IT must grant the app Write on this site (Grant-PnPAzureADAppSitePermission).");return;}
   T.site=site.id;out("✔ Site reached: "+site.displayName);
   try{const L=await G("/sites/"+site.id+"/lists?$select=displayName&$top=200",t);const have=new Set((L.value||[]).map(x=>x.displayName));
    const need=[...new Set(Object.values(M365_LISTS).map(x=>x.list).concat([M365_USERS_LIST]))];const miss=need.filter(n=>!have.has(n));
