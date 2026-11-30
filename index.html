@@ -4971,6 +4971,16 @@ if(typeof M365_ROLES!=="undefined")Object.keys(M365_ROLES).forEach(k=>{if(Array.
 /* Reminders only for the people whose work they are (Azzam, 30 Nov 2026): the PO-limit warning on Home was shown to everyone who can
    open POs – Management can open every screen, so Basel saw it too. Now only admins, Logistics and Procurement get it on Home. */
 function hubRemindFor(roles){try{const R=((typeof LOCAL!=="undefined"&&LOCAL.connected&&LOCAL.roles)||(typeof M365!=="undefined"&&M365.signedIn&&M365.roles)||[]).map(r=>String(r).trim().toLowerCase());return R.includes("admin")||roles.some(r=>R.includes(r));}catch(e){return false;}}
+/* ===================== Update 123: remove a wrong attachment from a GRN / MDS / MRS (Azzam, 30 Nov 2026) =====================
+   In "Recent documents" every signed copy now shows its file type – e.g. "Signed copy (PDF)" – and, for the Logistics Manager / admin,
+   a small ✕ to unlink a wrong file (e.g. a stamp picture chosen by mistake). The file itself stays in the SharePoint folder;
+   only the link is removed and logged in attLog. Then "Attach signed copy" adds the right one. */
+{const BR=bindRecent;bindRecent=function(type){BR(type);document.querySelectorAll("button[data-att]").forEach(b=>{if(b.dataset.u123)return;b.dataset.u123="1";const[no,i]=b.dataset.att.split("|");const d=(D.docs||[]).find(x=>x.no===no);const a=d&&(d.att||[])[+i];if(!a)return;
+  const ext=(String(a.name||"").split(".").pop()||"").toUpperCase();if(ext&&ext.length<=4)b.textContent=b.textContent+" ("+ext+")";if(!whCanCancel())return;
+  const x=document.createElement("button");x.className="b r sm";x.dataset.attx=no+"|"+i;x.title=tr("Remove this attachment","إزالة هذا المرفق");x.textContent="✕";
+  x.onclick=()=>{if(!confirm(tr("Remove","إزالة")+" “"+(a.name||"")+"” "+tr("from","من")+" "+no+"?\n\n"+tr("The file stays in the SharePoint folder; it is only unlinked from this document. Then use “Attach signed copy” to add the right one.","يبقى الملف في مجلد SharePoint ويُفصل فقط عن هذا المستند. ثم استخدم «إرفاق النسخة الموقعة» لإضافة النسخة الصحيحة.")))return;
+   d.att=(d.att||[]).filter((_,k)=>k!==+i);d.attLog=[...(d.attLog||[]),{removed:a.name,path:a.path,by:typeof apMe==="function"?apMe():"",at:new Date().toISOString()}];persist();render(true);toast("✔ "+tr("Attachment removed","تمت إزالة المرفق")+" – "+no);};
+  b.after(x);});};}
 /* ===================== Update 117: Microsoft 365 connection TEST mode =====================
    Opens only with the link  https://midu-team.github.io/hub/?m365test  – nobody else is affected.
    It signs in with the app registration from IT, shows which permissions were granted and whether the
