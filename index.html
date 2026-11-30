@@ -4898,6 +4898,24 @@ function prSvcSet(r,on){const box=r.querySelector(".prnew");if(!box)return;r._sv
   r.querySelector("[data-k=item]").value=l.descAr||l.desc;if(r._upd)r._upd();prSvcSet(r,true);box.querySelector("[data-k=nen]").value=l.desc;box.querySelector("[data-k=nunit]").value=l.unit||"Month";r.querySelector("[data-k=cls]").value=l.cls||"OPEX";});};}
 {const F=prDoc;prDoc=p=>{const h=F(p);const L=(p.lines||[]).filter(l=>l.svc);if(!L.length)return h;const t=document.createElement("template");t.innerHTML=h;
  const want=new Set(L.map(l=>String(l.desc).trim()));t.content.querySelectorAll("tr").forEach(tr=>{const c=[...tr.children];if(c.length<8)return;if(want.has(c[2].textContent.trim())&&!c[1].textContent.trim()&&c[3].textContent.trim()==="Consumable")c[3].textContent="Rental / Service";});return t.innerHTML;};}
+/* ===================== Update 121: PR signed outside the Hub =====================
+   When the PD signs a PR on paper / PDF and sends it back (WhatsApp, e-mail), Logistics records it here:
+   An admin (not the PD) gets "Record PD approval (signed copy)" on PRs waiting for the PD. It opens a small form – approved by (default the PD), date, how the signed copy came –
+   and, ticked by default, sends the PR on to Procurement in the same step. The PD's own "Approve" button
+   (when the PD is signed in to the Hub) is unchanged. */
+function prOffDlg(p){const opt=["WhatsApp","E-mail","Paper (hand signed)","Other"];
+ openModal(tr("Record PD approval – signed copy","تسجيل اعتماد مدير المشروع – نسخة موقّعة"),`<div style="padding:18px 22px;font-size:14px;line-height:1.6"><p style="margin:0 0 12px"><b>${esc(p.no)}</b> · ${esc(p.cc||"")} · ${esc(p.dept||"")}</p>
+ <div class="fg"><div class="f"><label>${tr("Approved by","اعتمده")}</label><input id="poBy" value="${esc(PR_PD)}"></div>
+ <div class="f"><label>${tr("Approval date","تاريخ الاعتماد")}</label><input id="poDt" type="date" value="${today()}"></div>
+ <div class="f"><label>${tr("Signed copy received by","وصلت النسخة الموقّعة عبر")}</label><select id="poVia">${opt.map(o=>`<option>${o}</option>`).join("")}</select></div></div>
+ <label style="display:flex;gap:8px;align-items:center;margin:12px 0"><input type="checkbox" id="poSend" checked> ${tr("Also mark as sent to Procurement","وتسجيله أيضاً كمُرسل للمشتريات")}</label>
+ <button class="b g" id="poGo">✔ ${tr("Record approval","تسجيل الاعتماد")}</button> <span id="poE" style="color:#D2463C;font-size:13px;margin-inline-start:8px"></span></div>`,"");
+ $("#poGo").onclick=()=>{const by=$("#poBy").value.trim(),dt=$("#poDt").value;if(!by||!dt){$("#poE").textContent=tr("Fill in who approved and the date.","اكتب من اعتمد والتاريخ.");return;}
+  const who=prUser()||"";Object.assign(p,{pd:true,pdBy:by,pdDate:dt,pdSigned:false,pdOffline:$("#poVia").value,pdRecBy:who,pdRecOn:today()});if(!p.status)p.status="PD";
+  const send=$("#poSend").checked;if(send){p.status="Sent";p.sentOn=today();p.sentBy=who;}
+  persist();$("#ov").classList.remove("on");render();toast("✔ "+p.no+" "+(send?tr("approved and sent to Procurement","اعتُمد وأُرسل للمشتريات"):tr("PD approval recorded","تم تسجيل اعتماد مدير المشروع")));};}
+const prCanRecOff=()=>!prIsPD()&&typeof LOCAL!=="undefined"&&(LOCAL.roles||[]).map(r=>String(r).toLowerCase()).includes("admin");
+{const B=BIND.pr;BIND.pr=()=>{B&&B();if(!prCanRecOff())return;document.querySelectorAll("button[data-pback]").forEach(b=>{const p=D.prs.find(x=>x.no===b.dataset.pback);if(!p||p.status!=="PD"||p.pd||b.parentNode.querySelector("[data-proff]"))return;const n=document.createElement("button");n.className="b g sm";n.dataset.proff=p.no;n.textContent="✔ "+tr("Record PD approval (signed copy)","تسجيل اعتماد مدير المشروع (نسخة موقّعة)");n.onclick=()=>prOffDlg(p);b.parentNode.insertBefore(n,b);b.parentNode.insertBefore(document.createTextNode(" "),b);});};}
 /* ===================== Update 117: Microsoft 365 connection TEST mode =====================
    Opens only with the link  https://midu-team.github.io/hub/?m365test  – nobody else is affected.
    It signs in with the app registration from IT, shows which permissions were granted and whether the
