@@ -73,6 +73,20 @@ const spEnc = n => encodeURIComponent(n).replace(/'/g, "%27");
 const spNotFound = n => { try { return new DOMException("\"" + n + "\" was not found.", "NotFoundError"); } catch (e) { const x = new Error("\"" + n + "\" was not found."); x.name = "NotFoundError"; return x; } };
 const spTypeErr = n => { try { return new DOMException("\"" + n + "\" is not the expected type.", "TypeMismatchError"); } catch (e) { const x = new Error(n); x.name = "TypeMismatchError"; return x; } };
 const SP_SEL = "$select=id,name,folder,file,size,lastModifiedDateTime,parentReference";
+/* Speed (SharePoint answers in ~0.4 s per call, the Hub reads ~30 files one after another):
+   - folder listings are remembered for HUBSP.TTL ms, so looking up a file does not cost a call;
+   - listings include each file's direct download link, so reading a file is one download;
+   - on connect, all JSON data files are downloaded in parallel once (HUBSP.prefetch); each prefetched
+     copy is used ONE time only (the first read), later reads – e.g. the re-read before saving – are live. */
+HUBSP.TTL = 20000; HUBSP.lc = {}; HUBSP.pre = {};
+HUBSP.forget = id => { delete HUBSP.lc[id]; };
+HUBSP.list = async function (dir) {
+  const c = HUBSP.lc[dir.id]; if (c && Date.now() - c.t < HUBSP.TTL) return c.items;
+  const items = []; let u = `/drives/${dir.drive}/items/${dir.id}/children?$top=999`;
+  while (u) { const j = await HUBSP.g("GET", u); items.push(...(j.value || [])); u = j["@odata.nextLink"] || null; }
+  HUBSP.lc[dir.id] = { t: Date.now(), items }; return items;
+};
+async function spPool(list, n, fn) { const q = list.slice(); await Promise.all(Array.from({ length: Math.min(n, q.length) }, async () => { while (q.length) { const x = q.shift(); try { await fn(x); } catch (e) { console.warn("[hub] prefetch", e); } } })); }
 
 /* ---------- folder / file handles (same shape as the browser's) ---------- */
 class SPDir {
@@ -81,7 +95,9 @@ class SPDir {
   async requestPermission() { return "granted"; }
   async isSameEntry(o) { return !!o && o.id === this.id; }
   async _child(name) {
-    try { return await HUBSP.g("GET", `/drives/${this.drive}/items/${this.id}:/${spEnc(name)}?${SP_SEL}`); }
+    const c = HUBSP.lc[this.id];
+    if (c && Date.now() - c.t < HUBSP.TTL) { const low = String(name).toLowerCase(); return c.items.find(x => String(x.name).toLowerCase() === low) || null; }
+    try { return await HUBSP.g("GET", `/drives/${this.drive}/items/${this.id}:/${spEnc(name)}`); }
     catch (e) { if (e.status === 404) return null; throw e; }
   }
   async getDirectoryHandle(name, o = {}) {
@@ -89,7 +105,8 @@ class SPDir {
     if (!it) {
       if (!o.create) throw spNotFound(name);
       try { it = await HUBSP.g("POST", `/drives/${this.drive}/items/${this.id}/children`, { name, folder: {}, "@microsoft.graph.conflictBehavior": "fail" }); }
-      catch (e) { if (e.status === 409) it = await this._child(name); else throw e; }
+      catch (e) { if (e.status === 409) { HUBSP.forget(this.id); it = await this._child(name); } else throw e; }
+      HUBSP.forget(this.id);
     }
     if (!it.folder) throw spTypeErr(name);
     return new SPDir(it);
@@ -102,40 +119,39 @@ class SPDir {
   }
   async removeEntry(name) {
     const it = await this._child(name); if (!it) throw spNotFound(name);
-    await HUBSP.g("DELETE", `/drives/${this.drive}/items/${it.id}`);
+    await HUBSP.g("DELETE", `/drives/${this.drive}/items/${it.id}`); HUBSP.forget(this.id);
   }
   async *entries() {
-    let u = `/drives/${this.drive}/items/${this.id}/children?$top=999&${SP_SEL}`;
-    while (u) {
-      const j = await HUBSP.g("GET", u);
-      for (const it of (j.value || [])) yield [it.name, it.folder ? new SPDir(it) : new SPFile(it, this)];
-      u = j["@odata.nextLink"] || null;
-    }
+    HUBSP.forget(this.id);                       // a listing asked for by the Hub is always fresh
+    for (const it of await HUBSP.list(this)) yield [it.name, it.folder ? new SPDir(it) : new SPFile(it, this)];
   }
   async *values() { for await (const [, h] of this.entries()) yield h; }
   async *keys() { for await (const [n] of this.entries()) yield n; }
   [Symbol.asyncIterator]() { return this.entries(); }
 }
 class SPFile {
-  constructor(it, parent) { this.kind = "file"; this.name = it.name; this.id = it.id || null; this.parent = parent; this.drive = parent.drive; this.sp = true; }
+  constructor(it, parent) { this.kind = "file"; this.name = it.name; this.id = it.id || null; this.it = it.id ? it : null; this.parent = parent; this.drive = parent.drive; this.sp = true; }
   async queryPermission() { return "granted"; }
   async requestPermission() { return "granted"; }
   async isSameEntry(o) { return !!o && !!this.id && o.id === this.id; }
   async getFile() {
-    if (!this.id) { const it = await this.parent._child(this.name); if (!it) throw spNotFound(this.name); this.id = it.id; }
-    const meta = await HUBSP.g("GET", `/drives/${this.drive}/items/${this.id}?$select=id,name,size,lastModifiedDateTime,file,@microsoft.graph.downloadUrl`);
-    const url = meta["@microsoft.graph.downloadUrl"];
-    const r = url ? await fetch(url) : await HUBSP.g("GET", `/drives/${this.drive}/items/${this.id}/content`, undefined, { raw: true });
+    if (!this.id) { const it = await this.parent._child(this.name); if (!it) throw spNotFound(this.name); this.id = it.id; this.it = it; }
+    const p = HUBSP.pre[this.id];
+    if (p) { delete HUBSP.pre[this.id]; return p; }                       // prefetched copy, used once
+    let it = this.it, r = null;
+    if (!it || !it["@microsoft.graph.downloadUrl"] || Date.now() - (it._t || 0) > HUBSP.TTL) { it = await HUBSP.g("GET", `/drives/${this.drive}/items/${this.id}`); it._t = Date.now(); this.it = it; }
+    const url = it["@microsoft.graph.downloadUrl"];
+    r = url ? await fetch(url, { cache: "no-store" }) : await HUBSP.g("GET", `/drives/${this.drive}/items/${this.id}/content`, undefined, { raw: true });
     if (!r.ok) throw new Error(this.name + ": SharePoint " + r.status);
     const blob = await r.blob();
-    return new File([blob], this.name, { type: (meta.file && meta.file.mimeType) || blob.type || "", lastModified: Date.parse(meta.lastModifiedDateTime) || Date.now() });
+    return new File([blob], this.name, { type: (it.file && it.file.mimeType) || blob.type || "", lastModified: Date.parse(it.lastModifiedDateTime) || Date.now() });
   }
   async createWritable() {
     const parts = [], self = this;
     return {
       async write(d) { if (d && typeof d === "object" && d.type === "write") d = d.data; if (d !== undefined && d !== null) parts.push(d); },
       async seek() {}, async truncate() {}, async abort() { parts.length = 0; },
-      async close() { const it = await HUBSP.upload(self.parent, self.name, new Blob(parts)); self.id = it.id; }
+      async close() { const it = await HUBSP.upload(self.parent, self.name, new Blob(parts)); self.id = it.id; self.it = null; delete HUBSP.pre[it.id]; HUBSP.forget(self.parent.id); }
     };
   }
 }
@@ -153,7 +169,19 @@ HUBSP.upload = async function (dir, name, blob) {
   }
   return last || {};
 };
-/** The MIDU Hub Data folder in SharePoint, as a folder handle. */
+/** On connect: list the area folders and download every JSON data file in parallel (8 at a time). */
+HUBSP.prefetch = async function (root) {
+  const t0 = Date.now(), top = await HUBSP.list(root), data = [];
+  await spPool(top.filter(x => x.folder && /^\d\d /.test(x.name)), 6, async a => {
+    const area = new SPDir(a), kids = await HUBSP.list(area), d = kids.find(x => x.folder && x.name === "_data"); if (!d) return;
+    const dd = new SPDir(d); (await HUBSP.list(dd)).filter(x => x.file && /\.json$/i.test(x.name)).forEach(x => data.push(x));
+  });
+  await spPool(data, 8, async x => {
+    const u = x["@microsoft.graph.downloadUrl"]; if (!u) return; const r = await fetch(u, { cache: "no-store" }); if (!r.ok) return;
+    HUBSP.pre[x.id] = new File([await r.blob()], x.name, { type: "application/json", lastModified: Date.parse(x.lastModifiedDateTime) || Date.now() });
+  });
+  console.log("[hub] SharePoint prefetch: " + data.length + " files in " + (Date.now() - t0) + " ms");
+};/** The MIDU Hub Data folder in SharePoint, as a folder handle. */
 HUBSP.rootDir = async function () {
   const site = await HUBSP.g("GET", `/sites/${HUBSP.site}?$select=id`);
   const drv = await HUBSP.g("GET", `/sites/${site.id}/drive?$select=id`); HUBSP.drive = drv.id;
@@ -167,7 +195,7 @@ if (typeof LOCAL !== "undefined") {
   const SH = savedHandle;
   savedHandle = async function () {   // eslint-disable-line no-global-assign
     if (HUBSP.flag()) {
-      try { await HUBSP.msal(); if (HUBSP.acc) { const d = await HUBSP.rootDir(); HUBSP.on = true; return d; } }
+      try { await HUBSP.msal(); if (HUBSP.acc) { const d = await HUBSP.rootDir(); HUBSP.on = true; await HUBSP.prefetch(d).catch(e => console.warn("[hub] prefetch", e)); return d; } }
       catch (e) { console.warn("[hub] SharePoint", e); HUBSP.err = e.message; }
       return null;
     }
