@@ -18,7 +18,7 @@
 <script src="vendor/qrcode.js" defer></script>
 <script src="vendor/midu-label-logo.js" defer></script>
 <script src="m365.js?v=202611301000"></script>
-<script src="local.js?v=202611282100"></script>
+<script src="local.js?v=202611301100"></script>
 <style>
 :root{--navy:#1B273D;--navy2:#2C3B57;--blue:#2F6FDE;--green:#1E9E6A;--amber:#D9961A;--red:#D2463C;--teal:#138A8A;--plum:#714B67;--ink:#1E2433;--muted:#5B6476;--line:#DDE2EA;--soft:#F2F4F8;--soft2:#E9EDF4;--bg:#F6F7FA}
 *{box-sizing:border-box}
@@ -4610,7 +4610,9 @@ const psEmp=no=>(D.emps||[]).find(e=>String(e.no)===String(no))||{};
 const psRecs=m=>(D.payroll||[]).filter(r=>r.m===m&&!r.deleted);
 const psRec=(m,no)=>(D.payroll||[]).find(r=>r.id===m+"|"+no&&!r.deleted);
 /* payroll employees: MIDU employees (rented manpower is paid by its supplier) */
-const psEmps=()=>(D.emps||[]).filter(e=>e&&e.no&&!/rent|supplier|agency|equipment|مستأجر|مورّد|معدة/i.test(String(e.type||e.staffType||""))).slice().sort((a,b)=>String(a.name||"").localeCompare(String(b.name||"")));
+const psEmps=()=>(D.emps||[]).filter(e=>e&&e.no&&!/rent|supplier|agency|equipment|مستأجر|مورّد|معدة/i.test(String(e.type||e.staffType||""))&&!isRentedEmp(e)).slice().sort((a,b)=>String(a.name||"").localeCompare(String(b.name||"")));
+/* Update 120: Employer column (Excel ✎). Empty or MIDU = MIDU staff; a rental company name (e.g. Marah) = rented manpower, paid by its supplier → not on payroll / payslips. */
+function isRentedEmp(e){const w=String((e&&e.employer)||"").trim();return !!w&&!/^midu\b/i.test(w);}
 const psMask=s=>{s=String(s||"").replace(/\s/g,"");return s.length>4?"•••• "+s.slice(-4):s;};
 let PS_M="";
 /* one payslip, English + Arabic */

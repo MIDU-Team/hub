@@ -494,7 +494,7 @@ const XL_DIR = "Excel (linked with Hub)", XL_TPL = "Excel templates", XL_TPL_NAM
 const XL_MON = ["January","February","March","April","May","June","July","August","September","October","November","December"];
 const XL_EXTRA = "Hub extra items", XL_EDIT_MARK = " ✎";
 const XL_COLS = {
-  emps: [["no", "Employee No"], ["name", "Name"], ["dept", "Department"], ["site", "Site"], ["iqama", "Iqama / ID"], ["mobile", "Mobile"], ["deviceId", "Device ID"]],
+  emps: [["no", "Employee No"], ["name", "Name"], ["dept", "Department"], ["employer", "Employer"], ["site", "Site"], ["iqama", "Iqama / ID"], ["mobile", "Mobile"], ["deviceId", "Device ID"]],   /* Employer: empty or MIDU = MIDU staff; a rental company name (e.g. Marah) = rented manpower – Update 120 */
   items: [["code", "Item code"], ["desc", "Description"], ["descAr", "Description (AR)"], ["unit", "Unit"], ["kind", "Kind"], ["cat", "Category"], ["dept", "Department"], ["min", "Min qty"], ["price", "Unit price"], ["created", "Created"], ["createdBy", "Created by"], ["src", "Source"]],
   assets: [["id", "Asset ID"], ["type", "Type"], ["desc", "Description"], ["brand", "Brand"], ["model", "Model"], ["serial", "Serial No"], ["itemCode", "Item code"], ["status", "Status"], ["wh", "Warehouse"], ["loc", "Location"], ["own", "Ownership"], ["custName", "Holder"], ["cust", "Holder ID"]],
   stock: [["code", "Item code"], ["wh", "Warehouse"], ["loc", "Storage location"], ["sl", "Stock line"], ["qty", "Qty"]],
@@ -518,7 +518,7 @@ const XL_NAMES = { emps: "Employees", items: "Item list", assets: "Asset registe
 const XL_LINES = { docs: "no", prs: "no", pos: "no", cqs: "no", dns: "no" };
 /* Columns that may be changed in Excel (the same fields the Hub screens let people edit directly). add = new rows allowed. */
 const XL_EDIT = {
-  emps: { f: ["name", "dept", "site", "iqama", "mobile", "deviceId"], add: true },
+  emps: { f: ["name", "dept", "employer", "site", "iqama", "mobile", "deviceId"], add: true },
   items: { f: ["desc", "descAr", "unit", "min", "price"] },
   assets: { f: ["desc", "brand", "model", "serial", "status", "wh", "loc", "own"] },
   ut: { f: ["qty", "ref"] },
