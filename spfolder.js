@@ -122,7 +122,7 @@ class SPDir {
     await HUBSP.g("DELETE", `/drives/${this.drive}/items/${it.id}`); HUBSP.forget(this.id);
   }
   async *entries() {
-    HUBSP.forget(this.id);                       // a listing asked for by the Hub is always fresh
+    // listings come from the cache (≤ HUBSP.TTL old): the Hub lists _data to look for OneDrive conflict copies, which do not happen in SharePoint
     for (const it of await HUBSP.list(this)) yield [it.name, it.folder ? new SPDir(it) : new SPFile(it, this)];
   }
   async *values() { for await (const [, h] of this.entries()) yield h; }
