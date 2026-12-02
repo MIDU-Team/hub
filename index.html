@@ -5435,6 +5435,20 @@ ES_K.push({id:"sic",coll:"sics",key:"es",scr:"utRep",area:"ut",label:"Supplier i
    sub-contractors (utRate / Utility Rates) is not touched. */
 const RC_RATE_FROM={"Concrete trucks":[["2026-11",1500]]};
 {const R0=rcRows;rcRows=function(m){const saved=[];try{Object.entries(RC_RATE_FROM).forEach(([t,L])=>{const r=RC_RATES[t];if(!r)return;const hit=L.filter(([from])=>String(m)>=from).sort((a,b)=>a[0]<b[0]?1:-1)[0];if(hit){saved.push([t,r[1]]);r[1]=hit[1];}});return R0.apply(this,arguments);}finally{saved.forEach(([t,v])=>RC_RATES[t][1]=v);}};}
+/* ===================== Update 150: debit note window – open the SIGNED copy from the window itself (Azzam, 2 Dec 2026) =====================
+   The debit note window draws the memo from the Hub data (no signatures). When the note has signed copies (scan links / attached
+   signed debit note), green buttons "📎 Signed copy …" appear in the window's top bar next to Print, and the hint line says so. */
+{const M0=openModal;openModal=function(title,html,fname){const r=M0.apply(this,arguments);try{
+ const old=document.getElementById("mSigned");if(old)old.remove();
+ const m=String(html||"").match(/ASP-MIDU-\d{4}-\d{4}/),d=m&&(D.dns||[]).find(x=>x.no===m[0]);if(!d)return r;
+ const L=[];(d.signed||[]).forEach(s=>{if(s&&s.u&&!/unsigned/i.test(s.n||""))L.push({n:s.n||tr("Signed copy","النسخة الموقعة"),t:s.f||"",go:()=>window.open(typeof hubLink==="function"?hubLink(s.u):s.u,"_blank","noopener")});});
+ (Array.isArray(d.att)?d.att:(d.att?[d.att]:[])).forEach(a=>{if(a&&(a.path||a.url))L.push({n:tr("Signed debit note","إشعار المدين الموقّع"),t:a.name||"",go:()=>openAtt(a)});});
+ if(!L.length)return r;
+ const w=document.createElement("span");w.id="mSigned";w.style.cssText="display:inline-flex;gap:6px;flex-wrap:wrap";
+ L.forEach(x=>{const b=document.createElement("button");b.className="b sm";b.style.cssText="background:#15803D;color:#fff";b.textContent="📎 "+x.n;b.title=x.t;b.onclick=x.go;w.appendChild(b);});
+ const sp=document.querySelector("#ov .mbar .sp");if(sp)sp.after(w);
+ const h=$("#mHint");if(h)h.innerHTML="✔ "+tr("Signed copy on file – open it with the green button in the top bar to print or send it. This preview is drawn from the Hub data, without the signatures.","النسخة الموقعة محفوظة – افتحها بالزر الأخضر للطباعة أو الإرسال. هذه المعاينة من بيانات المنصة بدون التواقيع.");
+ }catch(e){console.warn("signed copy button",e);}return r;};}
 /* ---------- HSE dashboard ---------- */
 VIEWS.dashHSE=()=>{const t=today(),m=t.slice(0,7),last=[...new Set((D.hman||[]).map(r=>r.date))].sort().pop()||"",L=(D.hman||[]).filter(r=>r.date===last),onSite=L.reduce((a,r)=>a+(+r.workers||0)+(+r.staff||0),0);
  const mh=(D.hman||[]).filter(r=>String(r.date).startsWith(m)).reduce((a,r)=>a+hseMH(r),0),mhAll=(D.hman||[]).reduce((a,r)=>a+hseMH(r),0);
