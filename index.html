@@ -5116,6 +5116,71 @@ var u134Fin=()=>{try{return typeof LOCAL!=="undefined"&&LOCAL.connected&&!LOCAL.
 (function(){const R=typeof M365_ROLES!=="undefined"?M365_ROLES:null;if(!R)return;
  if(Array.isArray(R.utilities)&&R.utilities.indexOf("utShare")<0)R.utilities.push("utShare");
  if(Array.isArray(R.logistics)&&R.logistics.indexOf("utShare")<0)R.logistics.push("utShare");})();
+/* ===================== Update 135: delivery notes attached to the daily readings + weekly delivery-note pack (Azzam, 2 Dec 2026) =====================
+   Daily readings: under the quantities, "📎 Delivery notes" for the chosen date and category – PDF or phone photo, several per day,
+   with the delivery-note number. Files go to MIDU Hub Data › 02 Utilities › Delivery notes › yyyy-mm.
+   Weekly / monthly: "Delivery notes – week" lists every day with readings and its notes (⚠ when a note is missing) and prints one
+   pack for the Environment / weekly report: the photos on pages, PDFs merged in when the PDF tool is available.
+   Collection "udn": {id, date, cat, no, att, by, at, deleted}. */
+KEYS.udn=r=>r.id;D.udn=D.udn||[];
+if(typeof LOCAL_COLLS!=="undefined"&&!LOCAL_COLLS.includes("udn"))LOCAL_COLLS.push("udn");
+if(typeof COLL_AREA!=="undefined")COLL_AREA.udn="ut";
+const udnOf=(d,c)=>(D.udn||[]).filter(x=>!x.deleted&&x.date===d&&(!c||x.cat===c));
+const udnHasRd=(d,c)=>(D.ut||[]).some(u=>u.date===d&&u.type===c&&!u.cleared&&(+u.qty||0)>0);
+function udnDraw(){const box=$("#udnCard");if(!box)return;const d=($("#uDate")||{}).value,c=($("#uCat")||{}).value;if(!d||!c){box.innerHTML="";return;}
+ const L=udnOf(d,c),me=apMe(),adm=typeof whIsAdmin==="function"&&whIsAdmin(),ro=typeof LOCAL!=="undefined"&&LOCAL.readOnly;
+ const refs=[...new Set((D.ut||[]).filter(u=>u.date===d&&u.type===c&&u.ref).map(u=>u.ref))].join(", ");
+ box.innerHTML=`<h2>📎 ${tr("Delivery notes","سندات التسليم")} – ${esc(c)} – ${esc(d)}</h2>
+ ${udnHasRd(d,c)&&!L.length?`<div class="banner" style="background:#FFF7ED;border-color:#F59E0B;color:#9A3412">⚠ ${tr("Readings are saved for this day but no delivery note is attached yet.","القراءات محفوظة لهذا اليوم ولكن لم يُرفق سند التسليم بعد.")}</div>`:""}
+ ${L.length?`<table class="t"><tr><th>${tr("Delivery note No.","رقم السند")}</th><th>${tr("File","الملف")}</th><th>${tr("Attached by","أرفقه")}</th><th></th></tr>${L.map(x=>`<tr><td class="en"><b>${esc(x.no||"—")}</b></td><td><a href="#" data-udnopen="${esc(x.id)}">📎 ${esc(x.att&&x.att.name||"file")}</a></td><td class="en">${esc(x.by||"")} <span class="hint">${esc((x.at||"").slice(0,10))}</span></td><td>${!ro&&(adm||x.by===me)?`<button class="b r sm" data-udndel="${esc(x.id)}">✕</button>`:""}</td></tr>`).join("")}</table>`:`<p class="hint">${tr("No delivery note attached for this day and category.","لا يوجد سند تسليم مرفق لهذا اليوم والفئة.")}</p>`}
+ ${ro?"":`<div class="fg" style="margin-top:10px"><div class="f"><label for="udnNo">${tr("Delivery note No.","رقم سند التسليم")}</label><input id="udnNo" class="en" lang="en" autocomplete="off" value="${esc(refs)}"></div>
+ <div class="f w2"><label for="udnF">${tr("PDF or photo (you can pick several)","PDF أو صورة (يمكن اختيار أكثر من ملف)")}</label><input id="udnF" type="file" multiple accept=".pdf,.jpg,.jpeg,.png,image/*"></div>
+ <div class="f" style="align-self:end"><button class="b" style="background:#0E7490" id="udnAdd">📎 ${tr("Attach delivery note","إرفاق سند التسليم")}</button></div></div>`}`;
+ box.querySelectorAll("[data-udnopen]").forEach(a=>a.onclick=ev=>{ev.preventDefault();const x=(D.udn||[]).find(y=>y.id===a.dataset.udnopen);if(x)openAtt(x.att);});
+ box.querySelectorAll("[data-udndel]").forEach(b=>b.onclick=()=>{const x=(D.udn||[]).find(y=>y.id===b.dataset.udndel);if(!x||!confirm(tr("Remove this delivery note from the day? (the file stays in the folder)","إزالة سند التسليم من هذا اليوم؟ (يبقى الملف في المجلد)")))return;x.deleted=true;x.delBy=me;persist();udnDraw();});
+ const ad=$("#udnAdd");if(ad)ad.onclick=async()=>{const fs=[...($("#udnF").files||[])],no=$("#udnNo").value.trim().toUpperCase();if(!fs.length)return msg("err",tr("Choose the delivery note file or take a photo.","اختر ملف السند أو التقط صورة."));
+  ad.disabled=true;let n=0;try{for(let i=0;i<fs.length;i++){const tag="DN "+(no?qtSafe(no):"")+(fs.length>1||!no?" ("+(udnOf(d,c).length+1)+")":"");
+    const att=await saveAtt(fs[i],"02 Utilities/Delivery notes/"+d.slice(0,7),d+" "+qtSafe(c),tag.trim());
+    D.udn=D.udn||[];D.udn.push({id:d+"|"+c+"|"+Date.now()+"-"+i,date:d,cat:c,no,att,by:me,at:new Date().toISOString()});n++;}}
+  catch(e){ad.disabled=false;persist();udnDraw();return msg("err",esc(e.message));}
+  persist();udnDraw();msg("ok","✔ "+n+" "+tr("delivery note(s) attached","سند تسليم مرفق"));};}
+{const V=VIEWS.utDaily;VIEWS.utDaily=()=>V()+`<div class="card" id="udnCard"></div>`;
+ const G=uGrid;uGrid=function(){const r=G.apply(this,arguments);try{udnDraw();}catch(e){console.warn("udn",e);}return r;};}
+/* weekly / monthly: delivery notes of the chosen week */
+function udnRange(){const m=($("#rpM")||{}).value||"",w=($("#rpWk")||{}).value||"all";if(!m)return null;
+ if(w==="all"){const n=new Date(+m.slice(0,4),+m.slice(5,7),0).getDate();return {s:m+"-01",e:m+"-"+String(n).padStart(2,"0"),lab:monthName(m)};}
+ return {s:w,e:addDays(w,6),lab:w+" → "+addDays(w,6)};}
+function udnWkRows(R){const out=[];const cats=[...new Set((D.ut||[]).filter(u=>u.date>=R.s&&u.date<=R.e&&!u.cleared&&(+u.qty||0)>0).map(u=>u.type))].sort();
+ for(let d=R.s;d<=R.e;d=addDays(d,1))cats.forEach(c=>{if(!udnHasRd(d,c)&&!udnOf(d,c).length)return;const q=(D.ut||[]).filter(u=>u.date===d&&u.type===c&&!u.cleared).reduce((a,u)=>a+(+u.qty||0),0);out.push({d,c,q,L:udnOf(d,c)});});
+ return out;}
+function udnWkDraw(){const box=$("#udnWk");if(!box)return;const R=udnRange();if(!R){box.innerHTML="";return;}const rows=udnWkRows(R),miss=rows.filter(r=>!r.L.length);
+ box.innerHTML=`<div class="card"><h2>📎 ${tr("Delivery notes","سندات التسليم")} – ${esc(R.lab)}</h2>
+ <p class="hint">${rows.length-miss.length} ${tr("of","من")} ${rows.length} ${tr("days/categories with readings have a delivery note.","يوم/فئة بها قراءات لديها سند تسليم.")} ${tr("Pick the week in the list above (Week 1, 2 …).","اختر الأسبوع من القائمة أعلاه.")}</p>
+ ${rows.length?`<table class="t"><tr><th>${tr("Date","التاريخ")}</th><th>${tr("Category","الفئة")}</th><th>${tr("Quantity","الكمية")}</th><th>${tr("Delivery notes","سندات التسليم")}</th></tr>${rows.map(r=>`<tr${r.L.length?"":` style="background:#FFF7ED"`}><td class="en">${esc(r.d)}</td><td class="en">${esc(r.c)}</td><td class="num">${int(r.q)}</td><td>${r.L.length?r.L.map(x=>`<a href="#" data-udnopen="${esc(x.id)}">📎 ${esc(x.no||x.att&&x.att.name||"file")}</a>`).join(" "):`⚠ ${tr("missing","غير مرفق")}`}</td></tr>`).join("")}</table>`:`<p class="hint">${tr("No readings in this period.","لا توجد قراءات في هذه الفترة.")}</p>`}
+ <div class="btns"><span class="hint">${tr("One PDF with all delivery notes of the period, in date order – attach it to the weekly report e-mail.","ملف PDF واحد بكل سندات التسليم للفترة بترتيب التاريخ – أرفقه مع بريد التقرير الأسبوعي.")}</span><span style="flex:1"></span><button class="b" style="background:#0E7490" id="udnPack" ${rows.some(r=>r.L.length)?"":"disabled"}>🖨 ${tr("Delivery-note pack (PDF)","ملف سندات التسليم (PDF)")}</button></div></div>`;
+ box.querySelectorAll("[data-udnopen]").forEach(a=>a.onclick=ev=>{ev.preventDefault();const x=(D.udn||[]).find(y=>y.id===a.dataset.udnopen);if(x)openAtt(x.att);});
+ const pk=$("#udnPack");if(pk)pk.onclick=()=>udnPack(R,rows);}
+async function udnBlob(a){if(!a||/demo/i.test(a.path||""))return null;if(typeof LOCAL!=="undefined"&&LOCAL.connected&&LOCAL.readDoc)return LOCAL.readDoc(a.path);if(a.url){const r=await fetch(a.url);return r.ok?r.blob():null;}return null;}
+const udnDataUrl=b=>new Promise((ok,ko)=>{const r=new FileReader();r.onload=()=>ok(r.result);r.onerror=ko;r.readAsDataURL(b);});
+async function udnPack(R,rows){const pk=$("#udnPack");if(pk)pk.disabled=true;toast("⏳ "+tr("Collecting the delivery notes…","جارٍ تجميع سندات التسليم…"));
+ const items=[];rows.forEach(r=>r.L.forEach(x=>items.push({r,x})));const name="Delivery notes "+R.s+" to "+R.e;
+ try{if(window.PDFLib){const P=PDFLib.PDFDocument,out=await P.create();
+   for(const {r,x} of items){const b=await udnBlob(x.att);if(!b)continue;const buf=await b.arrayBuffer(),isPdf=/pdf$/i.test(x.att.name||"")||b.type==="application/pdf";
+    if(isPdf){const src=await P.load(buf,{ignoreEncryption:true});(await out.copyPages(src,src.getPageIndices())).forEach(p=>out.addPage(p));}
+    else{const img=/png$/i.test(x.att.name||"")||b.type==="image/png"?await out.embedPng(buf):await out.embedJpg(buf);const pg=out.addPage([595.28,841.89]),mw=555,mh=780,s=Math.min(mw/img.width,mh/img.height);
+     pg.drawText(r.d+"  "+r.c+(x.no?"  DN "+x.no:""),{x:20,y:820,size:10});pg.drawImage(img,{x:(595.28-img.width*s)/2,y:20+(mh-img.height*s)/2,width:img.width*s,height:img.height*s});}}
+   const bytes=await out.save(),blob=new Blob([bytes],{type:"application/pdf"});
+   const a=document.createElement("a");a.href=URL.createObjectURL(blob);a.download=name+".pdf";document.body.appendChild(a);a.click();a.remove();toast("✔ "+name+".pdf");}
+  else{let h=`<div class="doc"><h2 style="margin:0 0 8px">${esc(name)}</h2>`,pdfs=[];
+   for(const {r,x} of items){const isPdf=/pdf$/i.test(x.att&&x.att.name||"");if(isPdf){pdfs.push(x);continue;}const b=await udnBlob(x.att);if(!b)continue;
+    h+=`<div style="page-break-after:always"><p style="font-size:12px;margin:0 0 6px"><b>${esc(r.d)}</b> · ${esc(r.c)}${x.no?" · DN "+esc(x.no):""}</p><img src="${await udnDataUrl(b)}" style="max-width:100%;max-height:250mm"></div>`;}
+   if(pdfs.length)h+=`<p style="font-size:12px">${tr("PDF delivery notes (open from the Hub, attach separately):","سندات PDF (افتحها من المنصة وأرفقها منفصلة):")}</p><ul style="font-size:12px">${pdfs.map(x=>`<li>${esc(x.date)} · ${esc(x.cat)} · ${esc(x.att.name)}</li>`).join("")}</ul>`;
+   openModal(name,h+"</div>",name);}}
+ catch(e){msg("err",esc(e.message||String(e)));}
+ if(pk)pk.disabled=false;}
+{const V=VIEWS.utRep;VIEWS.utRep=()=>V()+`<div id="udnWk"></div>`;
+ const B=BIND.utRep;BIND.utRep=()=>{B&&B();udnWkDraw();};
+ document.addEventListener("change",e=>{if(e.target&&(e.target.id==="rpWk"||e.target.id==="rpM")&&view==="utRep")setTimeout(udnWkDraw,0);});}
 /* ===================== Update 117: Microsoft 365 connection TEST mode =====================
    Opens only with the link  https://midu-team.github.io/hub/?m365test  – nobody else is affected.
    It signs in with the app registration from IT, shows which permissions were granted and whether the
