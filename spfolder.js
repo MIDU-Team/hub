@@ -207,8 +207,11 @@ HUBSP.prefetch = async function (root) {
   console.log("[hub] SharePoint prefetch: " + data.length + " files in " + (Date.now() - t0) + " ms");
 };/** The MIDU Hub Data folder in SharePoint, as a folder handle. */
 HUBSP.rootDir = async function () {
+  HUBSP.step = "open the MIDU Logistics site";
   const site = await HUBSP.g("GET", `/sites/${HUBSP.site}?$select=id`);
+  HUBSP.step = "open the Documents library";
   const drv = await HUBSP.g("GET", `/sites/${site.id}/drive?$select=id`); HUBSP.drive = drv.id;
+  HUBSP.step = "open the folder " + HUBSP.folder;
   let it = null;
   try { it = await HUBSP.g("GET", `/drives/${drv.id}/root:/${spEnc(HUBSP.folder)}?${SP_SEL}`); }
   catch (e) { if (e.status !== 404 && e.status !== 403) throw e; }
@@ -230,12 +233,42 @@ if (typeof LOCAL !== "undefined") {
   const SH = savedHandle;
   savedHandle = async function () {   // eslint-disable-line no-global-assign
     if (HUBSP.flag()) {
-      try { await HUBSP.msal(); if (HUBSP.acc) { const d = await HUBSP.rootDir(); HUBSP.on = true; await HUBSP.prefetch(d).catch(e => console.warn("[hub] prefetch", e)); return d; } }
-      catch (e) { console.warn("[hub] SharePoint", e); HUBSP.err = e.message; }
+      try { HUBSP.step = "Microsoft sign-in"; await HUBSP.msal(); if (HUBSP.acc) { const d = await HUBSP.rootDir(); HUBSP.on = true; HUBSP.step = "read the Hub data"; await HUBSP.prefetch(d).catch(e => console.warn("[hub] prefetch", e)); return d; }
+        HUBSP.err = HUBSP.err || "Not signed in with Microsoft on this browser."; }
+      catch (e) { console.warn("[hub] SharePoint", e); HUBSP.err = (e.status ? "SharePoint " + e.status + (e.code ? " " + e.code : "") + ": " : "") + e.message; }
       return null;
     }
     const h = await SH(); return h && typeof h.queryPermission === "function" ? h : null;
   };
   const DC = LOCAL.disconnect;
   LOCAL.disconnect = async function () { HUBSP.setFlag(false); HUBSP.on = false; return DC(); };
+  /* Update 144: when "Connect with Microsoft" was pressed but the Hub could not open the data, say WHY on screen
+     (account, step, SharePoint's message) instead of silently staying in Demo. */
+  const LI = LOCAL.init;
+  LOCAL.init = async function () {
+    let ok = false; try { ok = await LI.apply(this, arguments); } catch (e) { HUBSP.err = e.message; }
+    if (!ok && HUBSP.flag()) {
+      if (HUBSP.on && HUBSP.root && !HUBSP.err) { try { await checkFolder(HUBSP.root); } catch (e) { HUBSP.err = e.message; HUBSP.step = "find the Hub data (00 System › _data)"; } }
+      HUBSP.showErr();
+    }
+    return ok;
+  };
 }
+HUBSP.showErr = function () {
+  const show = () => {
+    if (document.getElementById("spErr")) return;
+    const acc = HUBSP.acc ? (HUBSP.acc.username || HUBSP.acc.name || "") : "";
+    const b = document.createElement("div"); b.id = "spErr";
+    b.style.cssText = "position:fixed;left:0;right:0;top:0;z-index:9999;background:#B91C1C;color:#fff;padding:10px 14px;font:13px/1.45 Segoe UI,Arial,sans-serif;display:flex;gap:10px;align-items:center;flex-wrap:wrap;box-shadow:0 2px 10px rgba(0,0,0,.3)";
+    const esc_ = s => String(s || "").replace(/[&<>"]/g, c => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;" })[c]);
+    b.innerHTML = `<b>☁ Connect with Microsoft did not work.</b><span>Account: <b>${esc_(acc || "not signed in")}</b> · Step: <b>${esc_(HUBSP.step || "?")}</b> · ${esc_(HUBSP.err || "unknown error")}</span><span style="flex:1"></span>`
+      + `<button id="spErrRetry" style="background:#fff;color:#B91C1C;border:0;border-radius:6px;padding:5px 10px;font-weight:700;cursor:pointer">Try again</button>`
+      + `<button id="spErrOther" style="background:transparent;color:#fff;border:1px solid #fff;border-radius:6px;padding:5px 10px;cursor:pointer">Sign in with another account</button>`
+      + `<button id="spErrX" style="background:transparent;color:#fff;border:0;font-size:16px;cursor:pointer">✕</button>`;
+    document.body.appendChild(b);
+    b.querySelector("#spErrRetry").onclick = () => location.reload();
+    b.querySelector("#spErrOther").onclick = async () => { try { await HUBSP.msal(); await HUBSP.app.loginRedirect({ scopes: HUBSP.scopes, prompt: "select_account" }); } catch (e) { alert(e.message); } };
+    b.querySelector("#spErrX").onclick = () => b.remove();
+  };
+  if (document.body) show(); else addEventListener("DOMContentLoaded", show);
+};
