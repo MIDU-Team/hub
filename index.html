@@ -5084,6 +5084,13 @@ function hubRemindFor(roles){try{const R=((typeof LOCAL!=="undefined"&&LOCAL.con
  const start=()=>{mo.observe(document.body,{childList:true,subtree:true});run();};
  if(document.readyState==="loading")addEventListener("DOMContentLoaded",start);else start();
 })();
+/* ===================== Update 132: utilities debit notes issued "VAT included" → amount + VAT in CAPEX & OPEX (Azzam, 2 Dec 2026) =====================
+   The Aug–Oct 2026 utilities debit notes were issued with prices INCLUDING 15% VAT ("Note: All prices are VAT included", VAT column 0).
+   All back-charge rates are prices before VAT (checked against the MBL / TEKLAY / YAZAN / MARAH invoices), so 15% VAT is inside
+   those amounts. CAPEX & OPEX now splits them: amount ÷ 1.15 before VAT + the rest as VAT. Totals incl. VAT do not change.
+   The debit notes themselves (register, print, Finance) are not touched. */
+{const C=cxLines;const inc=no=>{const d=(D.dns||[]).find(x=>x.no===no);return !!d&&!(+d.vat)&&/VAT included/i.test(d.xlNote||"");};
+ cxLines=function(){return C().map(x=>{if(x.src!=="bc"||x.est||!inc(x.order))return x;const g=+x.amt||0,ex=r2(g/1.15);return Object.assign(x,{amt:ex,vat:r2(g-ex)});});};}
 /* ===================== Update 117: Microsoft 365 connection TEST mode =====================
    Opens only with the link  https://midu-team.github.io/hub/?m365test  – nobody else is affected.
    It signs in with the app registration from IT, shows which permissions were granted and whether the
