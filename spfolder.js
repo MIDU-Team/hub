@@ -79,12 +79,19 @@ const SP_SEL = "$select=id,name,folder,file,size,lastModifiedDateTime,parentRefe
    - on connect, all JSON data files are downloaded in parallel once (HUBSP.prefetch); each prefetched
      copy is used ONE time only (the first read), later reads – e.g. the re-read before saving – are live. */
 HUBSP.TTL = 20000; HUBSP.lc = {}; HUBSP.pre = {};
+/* Update 138 (2 Dec 2026): a download link always serves the file's CURRENT content and stays valid about an hour,
+   so a link from a listing is reused for 30 min instead of asking SharePoint for the file again before every read.
+   And every full load (after the PIN, and the automatic reload after 5 minutes) first refreshes the listings and
+   downloads all data files in parallel (HUBSP.prefetch), unless that was just done – before, the files were read
+   one after another (~16 s for 39 calls) once the 20-second listing cache had expired while the user typed the PIN. */
+HUBSP.UTTL = 30 * 60 * 1000; HUBSP.preT = 0;
 HUBSP.forget = id => { delete HUBSP.lc[id]; };
 HUBSP.list = async function (dir) {
   const c = HUBSP.lc[dir.id]; if (c && Date.now() - c.t < HUBSP.TTL) return c.items;
   const items = []; let u = `/drives/${dir.drive}/items/${dir.id}/children?$top=999`;
   while (u) { const j = await HUBSP.g("GET", u); items.push(...(j.value || [])); u = j["@odata.nextLink"] || null; }
-  HUBSP.lc[dir.id] = { t: Date.now(), items }; return items;
+  const now = Date.now(); items.forEach(x => { x._t = now; });            // Update 138: the listing's download link is reused for HUBSP.UTTL
+  HUBSP.lc[dir.id] = { t: now, items }; return items;
 };
 async function spPool(list, n, fn) { const q = list.slice(); await Promise.all(Array.from({ length: Math.min(n, q.length) }, async () => { while (q.length) { const x = q.shift(); try { await fn(x); } catch (e) { console.warn("[hub] prefetch", e); } } })); }
 
@@ -139,7 +146,7 @@ class SPFile {
     const p = HUBSP.pre[this.id];
     if (p) { delete HUBSP.pre[this.id]; return p; }                       // prefetched copy, used once
     let it = this.it, r = null;
-    if (!it || !it["@microsoft.graph.downloadUrl"] || Date.now() - (it._t || 0) > HUBSP.TTL) { it = await HUBSP.g("GET", `/drives/${this.drive}/items/${this.id}`); it._t = Date.now(); this.it = it; }
+    if (!it || !it["@microsoft.graph.downloadUrl"] || Date.now() - (it._t || 0) > HUBSP.UTTL) { it = await HUBSP.g("GET", `/drives/${this.drive}/items/${this.id}`); it._t = Date.now(); this.it = it; }
     const url = it["@microsoft.graph.downloadUrl"];
     r = url ? await fetch(url, { cache: "no-store" }) : await HUBSP.g("GET", `/drives/${this.drive}/items/${this.id}/content`, undefined, { raw: true });
     if (!r.ok) throw new Error(this.name + ": SharePoint " + r.status);
@@ -180,6 +187,7 @@ HUBSP.prefetch = async function (root) {
     const u = x["@microsoft.graph.downloadUrl"]; if (!u) return; const r = await fetch(u, { cache: "no-store" }); if (!r.ok) return;
     HUBSP.pre[x.id] = new File([await r.blob()], x.name, { type: "application/json", lastModified: Date.parse(x.lastModifiedDateTime) || Date.now() });
   });
+  HUBSP.preT = Date.now(); HUBSP.root = root;
   console.log("[hub] SharePoint prefetch: " + data.length + " files in " + (Date.now() - t0) + " ms");
 };/** The MIDU Hub Data folder in SharePoint, as a folder handle. */
 HUBSP.rootDir = async function () {
@@ -190,6 +198,13 @@ HUBSP.rootDir = async function () {
 };
 
 /* ---------- plug into local.js ---------- */
+if (typeof LOCAL !== "undefined" && typeof localGetAll === "function") {
+  const GA = localGetAll;
+  localGetAll = async function () {   // eslint-disable-line no-global-assign
+    if (HUBSP.on && HUBSP.root && Date.now() - HUBSP.preT > HUBSP.TTL) { HUBSP.pre = {}; await HUBSP.prefetch(HUBSP.root).catch(e => console.warn("[hub] prefetch", e)); }
+    return GA.apply(this, arguments);
+  };
+}
 if (typeof LOCAL !== "undefined") {
   LOCAL.supported = LOCAL.supported || typeof msal !== "undefined";
   const SH = savedHandle;
