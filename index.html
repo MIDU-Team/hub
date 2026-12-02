@@ -5429,6 +5429,12 @@ ES_K.push({id:"sic",coll:"sics",key:"es",scr:"utRep",area:"ut",label:"Supplier i
  const extra=[["Tower lights diesel","L"],["Drinking water cartons",""],["Ice cubes",""],["Garbage skip",""],["Concrete waste skip",""]].map(([c,u])=>udKpi(UD_LAB[c]||c,u||udUnit(c),cat(c),days)).join("");
  const used=new Set(r.map(u=>u.date)).size,strip=`<div class="udstrip"><span>Days with entries <b>${used} of ${days.length}</b></span><span>Line items <b>${r.length}</b></span></div>`;
  h=h.replace(/<div class="udstrip">[\s\S]*?<\/div>/,`<div class="udg4" style="grid-template-columns:repeat(5,minmax(0,1fr))">${extra}</div>`+strip);}catch(e){console.warn("udOverview tiles",e);}return h;};}
+/* ===================== Update 149: supplier cost rates that change from a given month (real cost only) (Azzam, 2 Dec 2026) =====================
+   MBL charges the Almadain concrete trucks at SAR 1,500 per trip from November 2026 (was 1,540). RC_RATE_FROM holds such changes:
+   rcRows(m) uses the rate valid for month m. Only the REAL COST (what MIDU pays) changes – the back-charge rate to the
+   sub-contractors (utRate / Utility Rates) is not touched. */
+const RC_RATE_FROM={"Concrete trucks":[["2026-11",1500]]};
+{const R0=rcRows;rcRows=function(m){const saved=[];try{Object.entries(RC_RATE_FROM).forEach(([t,L])=>{const r=RC_RATES[t];if(!r)return;const hit=L.filter(([from])=>String(m)>=from).sort((a,b)=>a[0]<b[0]?1:-1)[0];if(hit){saved.push([t,r[1]]);r[1]=hit[1];}});return R0.apply(this,arguments);}finally{saved.forEach(([t,v])=>RC_RATES[t][1]=v);}};}
 /* ---------- HSE dashboard ---------- */
 VIEWS.dashHSE=()=>{const t=today(),m=t.slice(0,7),last=[...new Set((D.hman||[]).map(r=>r.date))].sort().pop()||"",L=(D.hman||[]).filter(r=>r.date===last),onSite=L.reduce((a,r)=>a+(+r.workers||0)+(+r.staff||0),0);
  const mh=(D.hman||[]).filter(r=>String(r.date).startsWith(m)).reduce((a,r)=>a+hseMH(r),0),mhAll=(D.hman||[]).reduce((a,r)=>a+hseMH(r),0);
