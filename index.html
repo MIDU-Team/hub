@@ -5091,6 +5091,22 @@ function hubRemindFor(roles){try{const R=((typeof LOCAL!=="undefined"&&LOCAL.con
    The debit notes themselves (register, print, Finance) are not touched. */
 {const C=cxLines;const inc=no=>{const d=(D.dns||[]).find(x=>x.no===no);return !!d&&!(+d.vat)&&/VAT included/i.test(d.xlNote||"");};
  cxLines=function(){return C().map(x=>{if(x.src!=="bc"||x.est||!inc(x.order))return x;const g=+x.amt||0,ex=r2(g/1.15);return Object.assign(x,{amt:ex,vat:r2(g-ex)});});};}
+/* ===================== Update 133: Daily readings – emptying a box now removes that reading (Turki / Azzam, 2 Dec 2026) =====================
+   Before, empty boxes were skipped on save, so a reading entered on the wrong day could not be taken out ("Nothing changed").
+   Now: clear the quantity of a saved reading and press Save → the reading becomes 0 (cleared) and no longer counts anywhere.
+   Arabic digits typed in the boxes are also accepted. */
+{const B0=BIND.utDaily,num=s=>String(s).replace(/[٠-٩]/g,c=>"٠١٢٣٤٥٦٧٨٩".indexOf(c)).replace(/[۰-۹]/g,c=>"۰۱۲۳۴۵۶۷۸۹".indexOf(c)).replace(/[٫,]/g,".").trim();
+ BIND.utDaily=()=>{B0();const blankCleared=()=>{const d=$("#uDate").value;$("#uGrid").querySelectorAll("tr[data-k]").forEach(r=>{const u=D.ut.find(x=>x.id===r.dataset.k+"|"+d);if(u&&u.cleared){const q=r.querySelector("[data-k=q]");if(q)q.value="";}});};
+  const G0=uGrid;blankCleared();$("#uDate").onchange=()=>{G0();blankCleared();};$("#uCat").onchange=()=>{G0();blankCleared();};
+  $("#uSave").onclick=()=>{const d=$("#uDate").value;if(!d)return msg("err",ERR.req());let n=0,bad=false;
+   $("#uGrid").querySelectorAll("tr[data-k]").forEach(r=>{const qi=r.querySelector("[data-k=q]");if(qi.validity&&qi.validity.badInput){bad=true;return;}const v=num(qi.value),ref=r.querySelector("[data-k=ref]").value.trim();
+    const i=uItem(r.dataset.k),id=i.key+"|"+d,u=D.ut.find(x=>x.id===id);
+    if(v===""){if(u&&!u.cleared&&(+u.qty||0)!==0){u.qty=0;u.ref="";u.cleared=true;n++;}return;}
+    const q=+v;if(!(q>=0)){bad=true;return;}
+    if(u){if(u.qty!==q||(u.ref||"")!==ref||u.cleared){u.qty=q;u.ref=ref;delete u.cleared;n++;}}
+    else{D.ut.push({id,item:i.key,date:d,type:i.cat,c:i.loc||"",qty:q,ref,title:i.title,unit:i.unit||"",company:i.company||""});n++;}});
+   if(bad)return msg("err",ERR.qty());if(!n)return msg("ok",tr("Nothing changed.","لا يوجد تغيير."));
+   persist();G0();blankCleared();msg("ok","✔ "+n+" "+tr("readings saved","قراءة محفوظة"));};};}
 /* ===================== Update 117: Microsoft 365 connection TEST mode =====================
    Opens only with the link  https://midu-team.github.io/hub/?m365test  – nobody else is affected.
    It signs in with the app registration from IT, shows which permissions were granted and whether the
