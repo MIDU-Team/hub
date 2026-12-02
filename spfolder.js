@@ -37,10 +37,34 @@ HUBSP.msal = async function () {
   if (HUBSP.acc) HUBSP.app.setActiveAccount(HUBSP.acc);
   return HUBSP.app;
 };
+/* Update 145: ONE token for all parallel calls (kept until 5 min before it expires), a quiet retry when renewal fails,
+   and no automatic jump to the Microsoft page while the Hub is in use (that looked like "the page refreshes by itself /
+   goes back to Demo, then signs in by itself" and lost unsaved work). While the Hub is still opening, the redirect stays automatic. */
+HUBSP.tok = null; HUBSP.tokExp = 0; HUBSP.tokP = null;
 HUBSP.token = async function () {
-  const app = await HUBSP.msal(); const req = { scopes: HUBSP.scopes, account: HUBSP.acc };
-  try { const r = await app.acquireTokenSilent(req); if (r && r.accessToken) return r.accessToken; throw new Error("empty token"); }
-  catch (e) { await app.acquireTokenRedirect(req); throw new Error("Signing in again with Microsoft …"); }
+  if (HUBSP.tok && Date.now() < HUBSP.tokExp - 5 * 60 * 1000) return HUBSP.tok;
+  if (HUBSP.tokP) return HUBSP.tokP;
+  HUBSP.tokP = (async () => {
+    const app = await HUBSP.msal(); const req = { scopes: HUBSP.scopes, account: HUBSP.acc };
+    let r = null, last = null;
+    for (const extra of [{}, { forceRefresh: true }]) {
+      try { r = await app.acquireTokenSilent(Object.assign({}, req, extra)); if (r && r.accessToken) break; } catch (e) { last = e; r = null; }
+      await new Promise(ok => setTimeout(ok, 800));
+    }
+    if (r && r.accessToken) { HUBSP.tok = r.accessToken; HUBSP.tokExp = r.expiresOn ? +new Date(r.expiresOn) : Date.now() + 50 * 60 * 1000; return HUBSP.tok; }
+    try { localStorage.setItem("midu-sp-why", new Date().toISOString() + " " + ((last && (last.errorCode || last.message)) || "no token")); } catch (e) {}
+    if (!HUBSP.on || !(typeof LOCAL !== "undefined" && LOCAL.connected)) { await app.acquireTokenRedirect(req); throw new Error("Signing in again with Microsoft …"); }
+    HUBSP.expiredBar(); const e = new Error("Microsoft sign-in expired – press \"Sign in again\" at the top (unsaved changes: note them first)."); e.status = 401; throw e;
+  })().finally(() => { HUBSP.tokP = null; });
+  return HUBSP.tokP;
+};
+HUBSP.expiredBar = function () {
+  if (document.getElementById("spExp")) return;
+  const b = document.createElement("div"); b.id = "spExp";
+  b.style.cssText = "position:fixed;left:0;right:0;top:0;z-index:9999;background:#B45309;color:#fff;padding:9px 14px;font:13px/1.45 Segoe UI,Arial,sans-serif;display:flex;gap:10px;align-items:center;flex-wrap:wrap;box-shadow:0 2px 10px rgba(0,0,0,.3)";
+  b.innerHTML = `<b>☁ Microsoft sign-in expired.</b><span>Saving to SharePoint is paused. Press <b>Sign in again</b> (the Hub reloads – anything not yet saved must be entered again).</span><span style="flex:1"></span><button id="spExpGo" style="background:#fff;color:#B45309;border:0;border-radius:6px;padding:5px 10px;font-weight:700;cursor:pointer">Sign in again</button>`;
+  document.body.appendChild(b);
+  b.querySelector("#spExpGo").onclick = async () => { try { const app = await HUBSP.msal(); await app.acquireTokenRedirect({ scopes: HUBSP.scopes, account: HUBSP.acc }); } catch (e) { alert(e.message); } };
 };
 /** Button "☁ Connect with Microsoft": sign in (once), then open MIDU Hub Data from SharePoint. */
 HUBSP.connect = async function () {
@@ -60,6 +84,7 @@ HUBSP.g = async function (method, url, body, opt = {}) {
     let r;
     try { r = await fetch(full, { method, headers, body: payload }); }
     catch (e) { if (i < 5) { await new Promise(ok => setTimeout(ok, 1000 * (i + 1))); continue; } throw new Error("No connection to SharePoint – check the internet and try again."); }
+    if (r.status === 401 && i === 0) { HUBSP.tok = null; HUBSP.tokExp = 0; continue; }   // kept token refused: get a fresh one once
     if (r.status === 429 || r.status === 503 || r.status === 504) { await new Promise(ok => setTimeout(ok, (+r.headers.get("Retry-After") || 2 ** i) * 1000)); continue; }
     if (opt.raw) { if (!r.ok) { const e = new Error("SharePoint " + r.status); e.status = r.status; throw e; } return r; }
     if (r.status === 204) return null;
@@ -194,12 +219,23 @@ HUBSP.upload = async function (dir, name, blob) {
 };
 /** On connect: list the area folders and download every JSON data file in parallel (8 at a time). */
 HUBSP.prefetch = async function (root) {
-  const t0 = Date.now(), top = await HUBSP.list(root), data = [];
+  const t0 = Date.now();
+  /* Update 145: list the top folder, every area folder and every area's _data folder AT THE SAME TIME (by path),
+     instead of level after level (top → area → _data: ~3.3 s). The listings fill the cache, so the look-ups that follow cost nothing. */
+  if (root.path) {
+    const now = Date.now(), d = root.drive, areas = HUBSP.TOP().filter(n => /^\d\d /.test(n));
+    const lp = p => HUBSP.g("GET", `/drives/${d}/root:/${spPath(p)}:/children?$top=999`).then(j => (j && j.value) || []).catch(() => null);
+    await Promise.all([HUBSP.list(root).catch(() => null)].concat(areas.map(async a => {
+      const [kids, dat] = await Promise.all([lp(root.path + "/" + a), lp(root.path + "/" + a + "/_data")]);
+      [kids, dat].forEach(L => { if (L && L.length) { L.forEach(x => { x._t = now; }); const pid = L[0].parentReference && L[0].parentReference.id; if (pid) HUBSP.lc[pid] = { t: now, items: L }; } });
+    })));
+  }
+  const top = await HUBSP.list(root), data = [];
   await spPool(top.filter(x => x.folder && /^\d\d /.test(x.name)), 6, async a => {
     const area = new SPDir(a), kids = await HUBSP.list(area), d = kids.find(x => x.folder && x.name === "_data"); if (!d) return;
     const dd = new SPDir(d); (await HUBSP.list(dd)).filter(x => x.file && /\.json$/i.test(x.name)).forEach(x => data.push(x));
   });
-  await spPool(data, 8, async x => {
+  await spPool(data, 16, async x => {
     const u = x["@microsoft.graph.downloadUrl"]; if (!u) return; const r = await fetch(u, { cache: "no-store" }); if (!r.ok) return;
     HUBSP.pre[x.id] = new File([await r.blob()], x.name, { type: "application/json", lastModified: Date.parse(x.lastModifiedDateTime) || Date.now() });
   });
