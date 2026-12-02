@@ -4229,7 +4229,7 @@ const rptBar=(p,x)=>`<div class="btns rptBar" style="margin:0 0 12px"><button cl
 /* ===================== Update 89: master back-charge file linked with the Hub + Finance treatment per debit note (Azzam, 28 Nov 2026) =====================
    The Excel file "ASP Master Back charge Invoice File 2026 (linked with Hub).xlsx" (MIDU Hub Data › 02 Utilities › Excel (linked with Hub))
    is written by the Hub and read back (local.js, part C). d.finTreat = what Finance did: debited / charged to the sub-contractor, offset … */
-{const V=VIEWS.utReg;VIEWS.utReg=()=>{let h=V();const adm=typeof whIsAdmin==="function"&&whIsAdmin();
+{const V=VIEWS.utReg;VIEWS.utReg=()=>{let h=V();const adm=(typeof whIsAdmin==="function"&&whIsAdmin())||(typeof u134Fin==="function"&&u134Fin());
  h=h.replace(/(<div class="card">)/,`<div class="banner" style="background:#ECFDF5;border-color:#10B981;color:#065F46">📗 ${tr("Linked Excel: MIDU Hub Data › 02 Utilities › Excel (linked with Hub) › “ASP Master Back charge Invoice File 2026 (linked with Hub).xlsx”. Finance columns (✎) typed there come back here; everything else follows the Hub.","ملف Excel مرتبط: MIDU Hub Data › 02 Utilities › Excel (linked with Hub). أعمدة المالية (✎) تعود إلى المنصة.")}</div>$1`);
  (D.dns||[]).forEach((d,i)=>{if(d.cancelled)return;const k=`<td class="en"><b>${esc(d.no)}</b>`,j=h.indexOf(k);if(j<0)return;const e=h.indexOf("</td>",j);if(e<0)return;
   const issued=!/draft/i.test(d.status||""),ft=d.finTreat?`<div style="margin-top:3px;color:#15803D;font-size:11px">💼 ${tr("Finance","المالية")}: ${esc(d.finTreat)}</div>`:(issued&&!+d.paid?`<div style="margin-top:3px;background:#FFFBEB;border:1px solid #FCD34D;color:#92400E;border-radius:6px;padding:1px 6px;font-size:11px;display:inline-block">⚠ ${tr("Not yet updated by Finance (debited / charged?)","لم تحدّثه المالية بعد")}</div>`:"");
@@ -5107,6 +5107,15 @@ function hubRemindFor(roles){try{const R=((typeof LOCAL!=="undefined"&&LOCAL.con
     else{D.ut.push({id,item:i.key,date:d,type:i.cat,c:i.loc||"",qty:q,ref,title:i.title,unit:i.unit||"",company:i.company||""});n++;}});
    if(bad)return msg("err",ERR.qty());if(!n)return msg("ok",tr("Nothing changed.","لا يوجد تغيير."));
    persist();G0();blankCleared();msg("ok","✔ "+n+" "+tr("readings saved","قراءة محفوظة"));};};}
+/* ===================== Update 134: each user can edit the work of his own area (Azzam, 2 Dec 2026) =====================
+   - Utilities role (Turki): opens "Contractor % per month" and can type the contractor % and correct the real-cost lines
+     (before: admin / management only).
+   - Finance role (Mohammed Hawbani, Osama, Turki): can record "✎ Finance" treatment per debit note in the Master back-charge register
+     (before: admin only). */
+var u134Fin=()=>{try{return typeof LOCAL!=="undefined"&&LOCAL.connected&&!LOCAL.readOnly&&(LOCAL.roles||[]).indexOf("finance")>-1;}catch(e){return false;}};
+(function(){const R=typeof M365_ROLES!=="undefined"?M365_ROLES:null;if(!R)return;
+ if(Array.isArray(R.utilities)&&R.utilities.indexOf("utShare")<0)R.utilities.push("utShare");
+ if(Array.isArray(R.logistics)&&R.logistics.indexOf("utShare")<0)R.logistics.push("utShare");})();
 /* ===================== Update 117: Microsoft 365 connection TEST mode =====================
    Opens only with the link  https://midu-team.github.io/hub/?m365test  – nobody else is affected.
    It signs in with the app registration from IT, shows which permissions were granted and whether the
