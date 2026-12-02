@@ -5398,6 +5398,25 @@ ES_K.push({id:"sic",coll:"sics",key:"es",scr:"utRep",area:"ut",label:"Supplier i
   let att;try{att=await saveAtt(f,"02 Utilities/Supplier invoice checks/"+r.p.m,r.no,"signed by "+who);}catch(e){return msg("err",esc(e.message));}
   r.paperAtt=(r.paperAtt||[]).concat([att]);const R=esR(k,r),now=new Date().toISOString();R.ap=[...(R.ap||[]).filter(a=>a.role!==n),{role:n,by:who,at:now,fp:esFp(k,r),paper:true,recBy:apMe()}];
   persist();render();toast("✔ "+r.no+" – "+tr("signed copy recorded for ","سُجلت النسخة الموقعة لـ ")+who);});};}
+/* ===================== Update 146: Weekly / monthly › Water & services – garbage skips per supplier (Rewam / Emaar) (Azzam, 2 Dec 2026) =====================
+   Each garbage-skip item belongs to one supplier (item "company"). The card shows, for the chosen dates: skips and days per supplier,
+   the supplier's rate (excl. VAT) and amount, a zone × supplier table and the skips per day per supplier. */
+{const W0=udWater;udWater=function(r,days){let h=W0(r,days);try{
+ const D0=days[0],D1=days[days.length-1],G=(D.ut||[]).filter(u=>u.type==="Garbage skip"&&!u.cleared&&(+u.qty||0)>0&&u.date>=D0&&u.date<=D1);
+ const coOf=u=>u.company||((uItem(u.item)||{}).company)||"(no supplier)",sups=[...new Set(G.map(coOf))].sort(),zoneOf=u=>{const it=uItem(u.item)||{};return (it.title||"")+(it.loc&&it.loc!==it.title?" · "+it.loc:"");};
+ const rate=s=>{const x=typeof rcRate==="function"?rcRate("Garbage skip",s):{rate:0};return +x.rate||0;},sum=L=>L.reduce((a,u)=>a+(+u.qty||0),0),TH="text-align:start;font-weight:600;color:#4B5563;border-bottom:1px solid #E3E6EA;padding:6px 8px";
+ const tot=sups.map(s=>{const L=G.filter(u=>coOf(u)===s),q=sum(L),rt=rate(s);return {s,q,days:new Set(L.map(u=>u.date)).size,rt,amt:q*rt};});
+ const zones=[...new Set(G.map(zoneOf))].sort(),dset=[...new Set(G.map(u=>u.date))].sort();
+ const col={Rewam:"#0E7490",Emaar:"#D97706"},cl=s=>col[s]||"#6B7280";
+ h+=`<div class="udc" style="margin-top:14px"><h3>${tr("Garbage skips by supplier","حاويات النفايات حسب المورد")}</h3><p class="udsub">${D0.split("-").reverse().join("/")} → ${D1.split("-").reverse().join("/")} · ${tr("all zones · rate = supplier's price per skip excl. VAT","كل المناطق · السعر = سعر المورد للحاوية قبل الضريبة")}</p>
+ ${G.length?`<table class="udt"><tr><th style="${TH}">${tr("Supplier","المورد")}</th><th class="n">${tr("Skips","الحاويات")}</th><th class="n">${tr("Days used","أيام الاستخدام")}</th><th class="n">${tr("Rate (SAR)","السعر")}</th><th class="n">${tr("Amount excl. VAT","المبلغ قبل الضريبة")}</th><th class="n">${tr("incl. VAT","شامل الضريبة")}</th></tr>
+ ${tot.map(t=>`<tr><td><span class="udsw" style="background:${cl(t.s)}"></span><b>${esc(t.s)}</b></td><td class="n"><b>${int(t.q)}</b></td><td class="n">${t.days}</td><td class="n">${t.rt?money(t.rt):"—"}</td><td class="n">${money(t.amt)}</td><td class="n">${money(t.amt*1.15)}</td></tr>`).join("")}
+ <tr class="udtot"><td>${tr("Total","المجموع")}</td><td class="n">${int(sum(G))}</td><td class="n">${dset.length}</td><td></td><td class="n">${money(tot.reduce((a,t)=>a+t.amt,0))}</td><td class="n">${money(tot.reduce((a,t)=>a+t.amt,0)*1.15)}</td></tr></table>
+ <div class="udg2" style="margin-top:12px"><div><h3 style="font-size:13px">${tr("By zone","حسب المنطقة")}</h3><table class="udt"><tr><th style="${TH}">${tr("Zone","المنطقة")}</th>${sups.map(s=>`<th class="n">${esc(s)}</th>`).join("")}<th class="n">${tr("Total","المجموع")}</th></tr>
+ ${zones.map(z=>{const L=G.filter(u=>zoneOf(u)===z);return `<tr><td>${esc(z)}</td>${sups.map(s=>`<td class="n">${int(sum(L.filter(u=>coOf(u)===s)))||""}</td>`).join("")}<td class="n"><b>${int(sum(L))}</b></td></tr>`;}).join("")}</table></div>
+ <div><h3 style="font-size:13px">${tr("Per day","حسب اليوم")}</h3><table class="udt"><tr><th style="${TH}">${tr("Date","التاريخ")}</th>${sups.map(s=>`<th class="n">${esc(s)}</th>`).join("")}<th></th></tr>
+ ${dset.map(d=>{const L=G.filter(u=>u.date===d),mx=Math.max(1,...dset.map(x=>sum(G.filter(u=>u.date===x))));return `<tr><td>${d.split("-").reverse().join("/")}</td>${sups.map(s=>`<td class="n">${int(sum(L.filter(u=>coOf(u)===s)))||""}</td>`).join("")}<td style="width:40%">${sups.map(s=>{const q=sum(L.filter(u=>coOf(u)===s));return q?`<span class="udmb" style="display:inline-block;width:${Math.round(q/mx*100)}%;background:${cl(s)}"></span>`:"";}).join("")}</td></tr>`;}).join("")}</table></div></div>`
+ :`<p class="udsub">${tr("No garbage skips in this period.","لا توجد حاويات نفايات في هذه الفترة.")}</p>`}</div>`;}catch(e){console.warn("udWater skips",e);}return h;};}
 /* ---------- HSE dashboard ---------- */
 VIEWS.dashHSE=()=>{const t=today(),m=t.slice(0,7),last=[...new Set((D.hman||[]).map(r=>r.date))].sort().pop()||"",L=(D.hman||[]).filter(r=>r.date===last),onSite=L.reduce((a,r)=>a+(+r.workers||0)+(+r.staff||0),0);
  const mh=(D.hman||[]).filter(r=>String(r.date).startsWith(m)).reduce((a,r)=>a+hseMH(r),0),mhAll=(D.hman||[]).reduce((a,r)=>a+hseMH(r),0);
