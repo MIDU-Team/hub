@@ -5417,6 +5417,18 @@ ES_K.push({id:"sic",coll:"sics",key:"es",scr:"utRep",area:"ut",label:"Supplier i
  <div><h3 style="font-size:13px">${tr("Per day","حسب اليوم")}</h3><table class="udt"><tr><th style="${TH}">${tr("Date","التاريخ")}</th>${sups.map(s=>`<th class="n">${esc(s)}</th>`).join("")}<th></th></tr>
  ${dset.map(d=>{const L=G.filter(u=>u.date===d),mx=Math.max(1,...dset.map(x=>sum(G.filter(u=>u.date===x))));return `<tr><td>${d.split("-").reverse().join("/")}</td>${sups.map(s=>`<td class="n">${int(sum(L.filter(u=>coOf(u)===s)))||""}</td>`).join("")}<td style="width:40%">${sups.map(s=>{const q=sum(L.filter(u=>coOf(u)===s));return q?`<span class="udmb" style="display:inline-block;width:${Math.round(q/mx*100)}%;background:${cl(s)}"></span>`:"";}).join("")}</td></tr>`;}).join("")}</table></div></div>`
  :`<p class="udsub">${tr("No garbage skips in this period.","لا توجد حاويات نفايات في هذه الفترة.")}</p>`}</div>`;}catch(e){console.warn("udWater skips",e);}return h;};}
+/* ===================== Update 148: utilities dashboard – every utility has its own tile on the Overview, and the garbage tile shows each supplier (Azzam, 2 Dec 2026) =====================
+   Overview: a second row of tiles for tower-lights diesel, drinking water cartons, ice cubes, garbage removal and concrete waste skips
+   (before, they were only in the small text line). Every garbage-removal tile (Overview, Water & services, Concrete) adds
+   "Emaar 20 · Rewam 6" from the supplier of each skip item. */
+{const K0=udKpi;udKpi=function(lab,unit,r,days){let h=K0(lab,unit,r,days);try{const G=(r||[]).filter(u=>u.type==="Garbage skip");
+ if(G.length){const co=u=>u.company||((uItem(u.item)||{}).company)||"—",by={};G.forEach(u=>{const s=co(u);by[s]=(by[s]||0)+(+u.qty||0);});
+  const line=Object.entries(by).sort((a,b)=>b[1]-a[1]).map(([s,q])=>`${esc(s)} <b style="font-size:14px">${udN(q)}</b>`).join(" &nbsp;·&nbsp; ");
+  h=h.replace(/<\/div><\/div>$/,`<div style="margin-top:4px;padding-top:4px;border-top:1px solid #EEF0F3;color:#111827">${line}</div></div></div>`);}}catch(e){console.warn("udKpi garbage",e);}return h;};}
+{const O0=udOverview;udOverview=function(r,days){let h=O0(r,days);try{const cat=c=>r.filter(u=>u.type===c);
+ const extra=[["Tower lights diesel","L"],["Drinking water cartons",""],["Ice cubes",""],["Garbage skip",""],["Concrete waste skip",""]].map(([c,u])=>udKpi(UD_LAB[c]||c,u||udUnit(c),cat(c),days)).join("");
+ const used=new Set(r.map(u=>u.date)).size,strip=`<div class="udstrip"><span>Days with entries <b>${used} of ${days.length}</b></span><span>Line items <b>${r.length}</b></span></div>`;
+ h=h.replace(/<div class="udstrip">[\s\S]*?<\/div>/,`<div class="udg4" style="grid-template-columns:repeat(5,minmax(0,1fr))">${extra}</div>`+strip);}catch(e){console.warn("udOverview tiles",e);}return h;};}
 /* ---------- HSE dashboard ---------- */
 VIEWS.dashHSE=()=>{const t=today(),m=t.slice(0,7),last=[...new Set((D.hman||[]).map(r=>r.date))].sort().pop()||"",L=(D.hman||[]).filter(r=>r.date===last),onSite=L.reduce((a,r)=>a+(+r.workers||0)+(+r.staff||0),0);
  const mh=(D.hman||[]).filter(r=>String(r.date).startsWith(m)).reduce((a,r)=>a+hseMH(r),0),mhAll=(D.hman||[]).reduce((a,r)=>a+hseMH(r),0);
