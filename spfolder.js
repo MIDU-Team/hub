@@ -86,7 +86,17 @@ HUBSP.TTL = 20000; HUBSP.lc = {}; HUBSP.pre = {};
    one after another (~16 s for 39 calls) once the 20-second listing cache had expired while the user typed the PIN. */
 HUBSP.UTTL = 30 * 60 * 1000; HUBSP.preT = 0;
 HUBSP.forget = id => { delete HUBSP.lc[id]; };
+/* Update 143 (2 Dec 2026): people who were given only SOME folders (e.g. the HSE manager: 07 HSE, 00 System, Signatures) cannot open
+   "MIDU Hub Data" itself. The Hub then uses a virtual top folder: each sub-folder is reached directly by its path
+   (MIDU Hub Data/07 HSE …), which only needs access to that sub-folder. Before, "Connect with Microsoft" silently stayed in Demo. */
+const spPath = p => String(p).split("/").map(spEnc).join("/");
+HUBSP.TOP = () => Object.values(typeof AREAS !== "undefined" ? AREAS : {}).concat(["Signatures", "Backups"]);
 HUBSP.list = async function (dir) {
+  if (!dir.id) {   // virtual top folder: try every known sub-folder by path, in parallel
+    const c0 = HUBSP.lc["p:" + dir.path]; if (c0 && Date.now() - c0.t < HUBSP.TTL) return c0.items;
+    const found = (await Promise.all(HUBSP.TOP().map(n => dir._child(n).catch(() => null)))).filter(Boolean);
+    const now = Date.now(); found.forEach(x => { x._t = now; }); HUBSP.lc["p:" + dir.path] = { t: now, items: found }; return found;
+  }
   const c = HUBSP.lc[dir.id]; if (c && Date.now() - c.t < HUBSP.TTL) return c.items;
   const items = []; let u = `/drives/${dir.drive}/items/${dir.id}/children?$top=999`;
   while (u) { const j = await HUBSP.g("GET", u); items.push(...(j.value || [])); u = j["@odata.nextLink"] || null; }
@@ -97,11 +107,16 @@ async function spPool(list, n, fn) { const q = list.slice(); await Promise.all(A
 
 /* ---------- folder / file handles (same shape as the browser's) ---------- */
 class SPDir {
-  constructor(it) { this.kind = "directory"; this.name = it.name; this.id = it.id; this.drive = (it.parentReference && it.parentReference.driveId) || HUBSP.drive; this.sp = true; }
+  constructor(it, path) { this.kind = "directory"; this.name = it.name; this.id = it.id || null; this.drive = (it.parentReference && it.parentReference.driveId) || HUBSP.drive; this.sp = true; this.path = path || null; }
   async queryPermission() { return "granted"; }
   async requestPermission() { return "granted"; }
   async isSameEntry(o) { return !!o && o.id === this.id; }
   async _child(name) {
+    if (!this.id) {   // virtual top folder: look the child up by its full path
+      const c0 = HUBSP.lc["p:" + this.path]; if (c0 && Date.now() - c0.t < HUBSP.TTL) { const low = String(name).toLowerCase(), f = c0.items.find(x => String(x.name).toLowerCase() === low); if (f) return f; }
+      try { return await HUBSP.g("GET", `/drives/${this.drive}/root:/${spPath(this.path + "/" + name)}?${SP_SEL}`); }
+      catch (e) { if (e.status === 404 || e.status === 403) return null; throw e; }
+    }
     const c = HUBSP.lc[this.id];
     if (c && Date.now() - c.t < HUBSP.TTL) { const low = String(name).toLowerCase(); return c.items.find(x => String(x.name).toLowerCase() === low) || null; }
     try { return await HUBSP.g("GET", `/drives/${this.drive}/items/${this.id}:/${spEnc(name)}`); }
@@ -111,12 +126,13 @@ class SPDir {
     let it = await this._child(name);
     if (!it) {
       if (!o.create) throw spNotFound(name);
-      try { it = await HUBSP.g("POST", `/drives/${this.drive}/items/${this.id}/children`, { name, folder: {}, "@microsoft.graph.conflictBehavior": "fail" }); }
-      catch (e) { if (e.status === 409) { HUBSP.forget(this.id); it = await this._child(name); } else throw e; }
-      HUBSP.forget(this.id);
+      const base = this.id ? `/drives/${this.drive}/items/${this.id}/children` : `/drives/${this.drive}/root:/${spPath(this.path)}:/children`;
+      try { it = await HUBSP.g("POST", base, { name, folder: {}, "@microsoft.graph.conflictBehavior": "fail" }); }
+      catch (e) { if (e.status === 409) { HUBSP.forget(this.id || "p:" + this.path); it = await this._child(name); } else throw e; }
+      HUBSP.forget(this.id || "p:" + this.path);
     }
     if (!it.folder) throw spTypeErr(name);
-    return new SPDir(it);
+    return new SPDir(it, this.path ? this.path + "/" + name : null);
   }
   async getFileHandle(name, o = {}) {
     const it = await this._child(name);
@@ -164,7 +180,7 @@ class SPFile {
 }
 /** Save a file into a SharePoint folder (simple upload ≤ 4 MB, upload session above). */
 HUBSP.upload = async function (dir, name, blob) {
-  const base = `/drives/${dir.drive}/items/${dir.id}:/${spEnc(name)}:`;
+  const base = dir.id ? `/drives/${dir.drive}/items/${dir.id}:/${spEnc(name)}:` : `/drives/${dir.drive}/root:/${spPath(dir.path + "/" + name)}:`;
   if (blob.size <= 4 * 1024 * 1024) return HUBSP.g("PUT", base + "/content", blob, { type: blob.type || "application/octet-stream" });
   const s = await HUBSP.g("POST", base + "/createUploadSession", { item: { "@microsoft.graph.conflictBehavior": "replace" } });
   const chunk = 10 * 320 * 1024; let last = null;
@@ -193,8 +209,12 @@ HUBSP.prefetch = async function (root) {
 HUBSP.rootDir = async function () {
   const site = await HUBSP.g("GET", `/sites/${HUBSP.site}?$select=id`);
   const drv = await HUBSP.g("GET", `/sites/${site.id}/drive?$select=id`); HUBSP.drive = drv.id;
-  const it = await HUBSP.g("GET", `/drives/${drv.id}/root:/${spEnc(HUBSP.folder)}?${SP_SEL}`);
-  return new SPDir(it);
+  let it = null;
+  try { it = await HUBSP.g("GET", `/drives/${drv.id}/root:/${spEnc(HUBSP.folder)}?${SP_SEL}`); }
+  catch (e) { if (e.status !== 404 && e.status !== 403) throw e; }
+  if (it) return new SPDir(it, HUBSP.folder);
+  console.log("[hub] no access to \"" + HUBSP.folder + "\" itself – using its sub-folders directly");
+  return new SPDir({ name: HUBSP.folder, parentReference: { driveId: drv.id } }, HUBSP.folder);
 };
 
 /* ---------- plug into local.js ---------- */
