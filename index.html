@@ -2339,7 +2339,7 @@ function esSign(k,o,r,reject){const who=esName(k,o,r);if(whL(who)!==whL(apMe()))
  if(!reject&&first){const g=$("#apGo");if(g)g.textContent="✍ "+tr("Sign","توقيع");}const v=$("#esViewB");if(v)v.onclick=()=>esView(k,o);}
 /* print: electronic signatures block added to the form */
 function esPanel(k,o){const R=esR(k,o);if(!R)return "";const B="1px solid #8EA9DB",ch=esChain(k,o),w=Math.floor(100/ch.length);
- const cell=r=>{const a=esGet(k,o,r);if(R.rej&&R.rej.role===r)return `<b style="color:#C00000">Not approved</b><div style="font-size:8px">${esc(R.rej.reason)}</div>`;if(!a)return `<span style="color:#8A94A6">Pending e-signature</span>`;
+ const cell=r=>{const a=esGet(k,o,r);if(R.rej&&R.rej.role===r)return `<b style="color:#C00000">Not approved</b><div style="font-size:8px">${esc(R.rej.reason)}</div>`;if(!a)return `<div style="height:34px"></div><span style="display:block;text-align:center;font-size:7.5px;color:#9AA3B2">pending – sign here</span>`;if(a.paper)return `<b style="font-size:10px">✔ Signed on paper</b><span style="display:block;text-align:center;font-size:7.5px;color:#444">signed copy recorded ${esc(apDt(a.at))} by ${esc(a.recBy||"")}</span>`;
   if(a.fp!==esFp(k,o))return `<span style="color:#C00000">Changed after signing – re-sign needed</span>`;return `${sigImg(a.by)}<span style="display:block;text-align:center;font-size:7.5px;color:#444">e-signed ${esc(apDt(a.at))} · ref ${a.fp}</span>`;};
  return `<table style="width:100%;border-collapse:collapse;margin-top:10px"><tr><th colspan="${ch.length}" style="background:#1B273D;color:#fff;font-size:9.5px;padding:4px;border:${B}">ELECTRONIC SIGNATURES (MIDU-Team Hub)</th></tr><tr>${ch.map(s=>`<th style="background:#EEF1F6;font-size:9px;padding:4px;border:${B};width:${w}%">${esc(s[1].toUpperCase())}</th>`).join("")}</tr>
  <tr>${ch.map(s=>`<td style="border:${B};font-size:9.5px;padding:4px 5px">Name: <b>${esc(s[2])}</b></td>`).join("")}</tr><tr>${ch.map(s=>`<td style="border:${B};padding:4px;height:44px;text-align:center;vertical-align:middle">${cell(s[0])}</td>`).join("")}</tr></table>`;}
@@ -2425,7 +2425,7 @@ ES_K.push(
  if(k.id==="sc"&&esDone(k,o)&&o.party==="Pending approval")o.party="Approved";};}
 const prRcvOk=p=>p.rcvEs?esOk(esK("prr"),p,"RCV"):!!p.rcvSigned;
 const cqsPrepName=c=>c.prepEs?esName(esK("cqsp"),c,"PREP"):(c.preparedBy||"Raghad Altowirgi");
-function cqsPrepCell(c){const k=esK("cqsp");if(!c.prepEs)return "";const a=esGet(k,c,"PREP");if(!a)return `<span style="color:#8A94A6">Pending e-signature</span>`;
+function cqsPrepCell(c){const k=esK("cqsp");if(!c.prepEs)return "";const a=esGet(k,c,"PREP");if(!a)return `<div style="height:34px"></div><span style="display:block;text-align:center;font-size:7.5px;color:#9AA3B2">pending – sign here</span>`;if(a.paper)return `<b style="font-size:10px">✔ Signed on paper</b><span style="display:block;text-align:center;font-size:7.5px;color:#444">signed copy recorded ${esc(apDt(a.at))} by ${esc(a.recBy||"")}</span>`;
  return esOk(k,c,"PREP")?`Prepared<br><span style="font-size:7.5px">${esc(apDt(a.at))} · ref ${a.fp}</span>`:`<span style="color:#C00000">Changed after signing – re-sign needed</span>`;}
 const cqsPrepSig=c=>{const k=esK("cqsp");return c.prepEs&&esOk(k,c,"PREP")?sigImg(esGet(k,c,"PREP").by):"";};
 /* printed forms without their own signature cells get the electronic signatures block */
@@ -5383,6 +5383,21 @@ ES_K.push({id:"sic",coll:"sics",key:"es",scr:"utRep",area:"ut",label:"Supplier i
   if((D.sics||[]).some(r=>!r.cancelled&&r.p&&r.p.m===p.m&&r.p.cat===p.cat&&r.p.no===p.no))return msg("err",tr("This invoice check was already sent – see the list below.","أُرسلت هذه المطابقة من قبل – انظر القائمة أدناه."));
   const y=String(new Date().getFullYear()).slice(2);let n=0;(D.sics||[]).forEach(r=>{const x=/^SIC-\d\d-(\d+)$/.exec(r.no||"");if(x)n=Math.max(n,+x[1]);});
   D.sics=D.sics||[];D.sics.push({no:"SIC-"+y+"-"+String(n+1).padStart(4,"0"),p,by:apMe(),at:new Date().toISOString()});persist();render();};};}
+/* Update 142: (1) every e-signed document opens only after the signature images of its chain are loaded (no empty box);
+   (2) a box not signed yet is blank space "pending – sign here", so the sheet can be printed and signed by hand;
+   (3) admin: "📎 Record signed copy" on an invoice check – the scan signed on paper (e.g. by the PD via WhatsApp) is saved with the
+   check and the waiting step shows "✔ Signed on paper"; the file is kept in 02 Utilities/Supplier invoice checks/yyyy-mm. */
+{const E0=esView;esView=function(k,o){const L=esChain(k,o).map(s=>s[2]).filter(Boolean);Promise.race([Promise.all(L.map(n=>sigLoad(n).catch(()=>null))),new Promise(r=>setTimeout(r,4000))]).finally(()=>E0(k,o));};}
+{const S1=sicDraw;sicDraw=function(){S1();const box=$("#sicBox");if(!box||typeof whIsAdmin!=="function"||!whIsAdmin())return;const k=esK("sic");
+ box.querySelectorAll("[data-sicv]").forEach(b=>{const r=(D.sics||[]).find(x=>x.no===b.dataset.sicv);if(!r)return;const n=esNext(k,r);
+  const scans=(r.paperAtt||[]).map((a,i)=>` <a href="#" data-sicpa="${esc(r.no)}|${i}">📎 ${tr("signed copy","النسخة الموقعة")}</a>`).join("");
+  b.insertAdjacentHTML("afterend",(n?` <label class="b l sm" style="cursor:pointer" title="${tr("The scan signed on paper by ","النسخة الموقعة ورقياً من ")+esc(esName(k,r,n))}">📎 ${tr("Record signed copy","تسجيل النسخة الموقعة")} (${esc(esName(k,r,n))})<input type="file" data-sicpap="${esc(r.no)}" accept=".pdf,.jpg,.jpeg,.png,image/*" style="display:none"></label>`:"")+scans);});
+ box.querySelectorAll("[data-sicpa]").forEach(a=>a.onclick=ev=>{ev.preventDefault();const [no,i]=a.dataset.sicpa.split("|"),r=D.sics.find(x=>x.no===no);if(r&&r.paperAtt&&r.paperAtt[+i])openAtt(r.paperAtt[+i]);});
+ box.querySelectorAll("[data-sicpap]").forEach(inp=>inp.onchange=async()=>{const f=inp.files[0],r=D.sics.find(x=>x.no===inp.dataset.sicpap);if(!f||!r)return;const n=esNext(k,r);if(!n)return;const who=esName(k,r,n);
+  if(!confirm(tr("Record that ","تسجيل أن ")+who+tr(" signed ","وقّع ")+r.no+tr(" on paper, with this scan?"," ورقياً مع هذه النسخة؟")))return;
+  let att;try{att=await saveAtt(f,"02 Utilities/Supplier invoice checks/"+r.p.m,r.no,"signed by "+who);}catch(e){return msg("err",esc(e.message));}
+  r.paperAtt=(r.paperAtt||[]).concat([att]);const R=esR(k,r),now=new Date().toISOString();R.ap=[...(R.ap||[]).filter(a=>a.role!==n),{role:n,by:who,at:now,fp:esFp(k,r),paper:true,recBy:apMe()}];
+  persist();render();toast("✔ "+r.no+" – "+tr("signed copy recorded for ","سُجلت النسخة الموقعة لـ ")+who);});};}
 /* ---------- HSE dashboard ---------- */
 VIEWS.dashHSE=()=>{const t=today(),m=t.slice(0,7),last=[...new Set((D.hman||[]).map(r=>r.date))].sort().pop()||"",L=(D.hman||[]).filter(r=>r.date===last),onSite=L.reduce((a,r)=>a+(+r.workers||0)+(+r.staff||0),0);
  const mh=(D.hman||[]).filter(r=>String(r.date).startsWith(m)).reduce((a,r)=>a+hseMH(r),0),mhAll=(D.hman||[]).reduce((a,r)=>a+hseMH(r),0);
