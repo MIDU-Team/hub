@@ -5012,7 +5012,7 @@ function hubRemindFor(roles){try{const R=((typeof LOCAL!=="undefined"&&LOCAL.con
   #langBox{order:8}
   .side{display:block!important;position:fixed;top:0;bottom:0;left:0;width:84vw;max-width:310px;z-index:80;transform:translateX(-105%);transition:transform .2s ease;box-shadow:0 0 30px rgba(0,0,0,.3)}
   html[dir=rtl] .side{left:auto;right:0;transform:translateX(105%)}
-  body.navopen .side{transform:none}
+  body.navopen .side{transform:none!important}
   #navShade{position:fixed;inset:0;background:rgba(15,22,36,.45);z-index:70;display:none}
   body.navopen #navShade{display:block}
   main{padding:12px 10px 70px!important;overflow:visible!important;min-width:0}
@@ -5042,6 +5042,18 @@ function hubRemindFor(roles){try{const R=((typeof LOCAL!=="undefined"&&LOCAL.con
   const sh=document.createElement("div");sh.id="navShade";sh.onclick=()=>document.body.classList.remove("navopen");document.body.appendChild(sh);};
  if(document.readyState==="loading")addEventListener("DOMContentLoaded",mount);else mount();
  const G0=go;go=function(){document.body.classList.remove("navopen");return G0.apply(this,arguments);};
+})();
+/* ===================== Update 128: smaller top bar on phones while scrolling (Azzam, 2 Dec 2026) =====================
+   On phones the dark top bar took ~1/5 of the screen and stayed on top. Now, once you scroll down, only
+   "☰ MIDU-Team Hub" stays at the top; sites, language, user and "Saved" come back when you scroll to the top. */
+(function(){
+ const st=document.createElement("style");st.id="u128";st.textContent=`@media (max-width:760px){
+  body.scrolled .top #acct,body.scrolled .top select,body.scrolled .top #langBox,body.scrolled .top #refresh,body.scrolled .top #sync{display:none!important}
+  body.scrolled .top{padding:6px 10px;min-height:44px}
+ }`;document.head.appendChild(st);
+ let on=false;const chk=()=>{const y=window.scrollY||document.documentElement.scrollTop||0;if(!on&&y>80){on=true;document.body.classList.add("scrolled");}else if(on&&y<10){on=false;document.body.classList.remove("scrolled");}};
+ addEventListener("scroll",chk,{passive:true});
+ const G1=go;go=function(){const r=G1.apply(this,arguments);on=false;document.body.classList.remove("scrolled");return r;};
 })();
 /* ===================== Update 117: Microsoft 365 connection TEST mode =====================
    Opens only with the link  https://midu-team.github.io/hub/?m365test  – nobody else is affected.
