@@ -290,6 +290,26 @@ if (typeof LOCAL !== "undefined") {
     return ok;
   };
 }
+/* Update 147 (2 Dec 2026): the linked Excel workbooks (administrator only) were re-read every 30 s and re-written 4 s after every save.
+   Through SharePoint each workbook is a large up/download (00 System - Hub data.xlsx took ~10 s) that competed with loading and
+   saving. With SharePoint: check every 5 min (not while the window is in the background), first refresh 90 s after opening,
+   and the write after saving waits 60 s so several saves go out as one update. Nothing changes in OneDrive-folder mode. */
+if (typeof LOCAL !== "undefined") {
+  const XC = LOCAL.xlCheck; let lastXc = 0;
+  if (XC) LOCAL.xlCheck = function () {
+    if (HUBSP.on && (document.hidden || Date.now() - lastXc < 5 * 60 * 1000)) return Promise.resolve();
+    lastXc = Date.now(); return XC.apply(this, arguments);
+  };
+  const XD = LOCAL.xlDaily;
+  if (XD) LOCAL.xlDaily = function () { const a = arguments, self = this; if (!HUBSP.on) return XD.apply(self, a); lastXc = Date.now(); return new Promise(ok => setTimeout(() => ok(XD.apply(self, a)), 90000)); };
+  if (typeof xlSchedule === "function") {
+    xlSchedule = function (areas, months) {   // eslint-disable-line no-global-assign
+      areas.forEach(a => LOCAL.xlDirty[a] = 1); (months || []).forEach(m => LOCAL.xlMonths.add(m));
+      clearTimeout(LOCAL.xlTimer);
+      LOCAL.xlTimer = setTimeout(() => { const a = Object.keys(LOCAL.xlDirty), m = LOCAL.xlMonths; LOCAL.xlDirty = {}; LOCAL.xlMonths = new Set(); LOCAL.xlRefresh(a, m); }, HUBSP.on ? 60000 : 4000);
+    };
+  }
+}
 HUBSP.showErr = function () {
   const show = () => {
     if (document.getElementById("spErr")) return;
