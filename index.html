@@ -1795,10 +1795,14 @@ const prIsPD=()=>prUser().trim().toLowerCase()===PR_PD.toLowerCase();
 const SIG_MISS={},SIG_P={};
 async function sigLoad(name){if(!name)return null;const k=name.trim().toLowerCase();if(SIG[k])return SIG[k];if(SIG_P[k])return SIG_P[k];
  if(SIG_MISS[k]&&Date.now()-SIG_MISS[k]<60000)return null;
- SIG_P[k]=(async()=>{try{if(typeof subDir!=="function"||typeof LOCAL==="undefined"||!LOCAL.dir)return null;const d=await subDir("Signatures");let fh=null;
+ /* Update 151: the pending promise is removed AFTER it is stored – before, a call made while the folder was not yet open
+    returned at once, ran "finally" before the assignment and left a null promise in SIG_P for the whole session (no signatures shown) */
+ if(typeof subDir!=="function"||typeof LOCAL==="undefined"||!LOCAL.dir)return null;
+ const P=(async()=>{try{const d=await subDir("Signatures");let fh=null;
   for await(const [n,h] of d.entries()){if(h.kind==="file"&&/\.png$/i.test(n)&&n.replace(/\.png$/i,"").trim().toLowerCase()===k){fh=h;break;}}
-  if(!fh){SIG_MISS[k]=Date.now();return null;}const f=await fh.getFile();SIG[k]=await new Promise(r=>{const fr=new FileReader();fr.onload=()=>r(fr.result);fr.readAsDataURL(f);});sigFill();return SIG[k];}catch(e){return null;}finally{delete SIG_P[k];}})();
- return SIG_P[k];}
+  if(!fh){SIG_MISS[k]=Date.now();return null;}const f=await fh.getFile();SIG[k]=await new Promise(r=>{const fr=new FileReader();fr.onload=()=>r(fr.result);fr.readAsDataURL(f);});sigFill();return SIG[k];}catch(e){return null;}})();
+ SIG_P[k]=P;P.finally(()=>{if(SIG_P[k]===P)delete SIG_P[k];});
+ return P;}
 /* Fill signature placeholders in any open document once the image is loaded */
 function sigFill(){document.querySelectorAll("img[data-signame]").forEach(im=>{const u=SIG[im.dataset.signame];if(u){im.src=u;im.style.display="block";im.removeAttribute("data-signame");}});}
 const sigImg=name=>{if(!name)return "";const k=name.trim().toLowerCase(),u=SIG[k];if(u)return `<img src="${u}" style="max-height:46px;max-width:96%;display:block;margin:0 auto">`;
