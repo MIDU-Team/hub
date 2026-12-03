@@ -5533,6 +5533,58 @@ function rpoDraw(){const box=$("#rpLines");if(!box)return;
    toast("✔ "+no+" "+tr("registered","سُجّل")+(pr?" · "+pr+" → "+tr("PO issued","صدر أمر الشراء"):""));
   }catch(e){console.error(e);b.disabled=false;b.textContent="💾 "+tr("Register PO","تسجيل أمر الشراء");msg("err",tr("The signed PO could not be saved: ","تعذر حفظ أمر الشراء الموقع: ")+esc(e&&e.message||e));}};};}
 
+/* ===================== Update 154: monthly rental reminder (Azzam, 3 Dec 2026) =====================
+   PO lines whose unit is a month (Month, Unit-month, Set-month …) are monthly rentals. Once the rental start month and the
+   units per month are set (asked the first time), every month that has started and is not confirmed shows in a banner
+   for Logistics / Procurement / Admin, and in a "Monthly rentals to confirm" card on the PO screen, with one-click
+   Confirm (adds a receipt for that month, l.rcv[].m = "YYYY-MM") or Not received (l.rtSkip, with a reason; the month stays
+   unpaid). Receipts typed by hand in the Receipts table count for the earliest open months. Finance pays only confirmed months. */
+const RT_UNIT=u=>/month/i.test(String(u||""));
+const rtAdd=(m,k)=>{const [y,mo]=m.split("-").map(Number);return new Date(Date.UTC(y,mo-1+k,1)).toISOString().slice(0,7);};
+const rtMon=m=>{const [y,mo]=m.split("-").map(Number);return new Date(Date.UTC(y,mo-1,1)).toLocaleDateString(L==="ar"?"ar-SA-u-ca-gregory":"en-GB",{month:"long",year:"numeric",timeZone:"UTC"});};
+function rtLines(){const out=[];(D.pos||[]).forEach(p=>{if(p.kind!=="PO"||p.cancelled||p.rej)return;(p.lines||[]).forEach((l,i)=>{if(RT_UNIT(l.unit)&&(+l.qty||0)>1&&!l.closed)out.push({p,l,i});});});return out;}
+function rtState(l){if(!l.rentStart)return null;const per=+l.rentPer||1,n=Math.max(1,Math.floor((+l.qty||0)/per)),months=[];for(let k=0;k<n;k++)months.push(rtAdd(l.rentStart,k));
+ const skip=new Set((l.rtSkip||[]).map(s=>s.m)),done=new Set();let loose=0;(l.rcv||[]).forEach(r=>{if(r.m)done.add(r.m);else loose+=+r.qty||0;});
+ months.forEach(m=>{if(loose>=per&&!done.has(m)&&!skip.has(m)){done.add(m);loose-=per;}});
+ const now=today().slice(0,7);return {per,n,months,done,skip,due:months.filter(m=>m<=now&&!done.has(m)&&!skip.has(m))};}
+function rtDue(){const out=[];rtLines().forEach(x=>{const s=rtState(x.l);if(!s){out.push({...x,noStart:true});return;}s.due.forEach(m=>out.push({...x,s,m,k:s.months.indexOf(m)+1}));});return out;}
+function rtMine(){if(typeof LOCAL!=="undefined"&&LOCAL.connected&&LOCAL.readOnly)return false;
+ const r=(typeof LOCAL!=="undefined"&&LOCAL.connected&&LOCAL.roles)||(typeof M365!=="undefined"&&M365.signedIn&&M365.roles)||"*";if(r==="*")return true;
+ return (Array.isArray(r)?r:[r]).map(x=>String(x).toLowerCase()).some(x=>["admin","management","logistics","procurement"].includes(x));}
+const rtShort=d=>{d=String(d||"");return d.length>70?d.slice(0,68)+"…":d;};
+function rtCard(){const due=rtDue();if(!due.length)return "";const ym=today().slice(0,7);
+ return `<div class="card" id="rtCard" style="border:2px solid #B45309"><h2>🔔 ${tr("Monthly rentals to confirm","إيجارات شهرية بانتظار التأكيد")}</h2>
+ <p class="hint">${tr("Confirm each month the rented equipment was on site. Finance pays only confirmed months. The invoice number is optional and can be added later in the Receipts table.","أكّد كل شهر كانت فيه المعدة المستأجرة في الموقع. تدفع المالية الأشهر المؤكدة فقط.")}</p>
+ <table class="t" data-sn-done="1"><tr><th>PO</th><th>${tr("Rental","الإيجار")}</th><th>${tr("Month","الشهر")}</th><th class="num">${tr("Amount excl. VAT","المبلغ بدون ضريبة")}</th><th></th></tr>
+ ${due.map(x=>{const id=`${esc(x.p.no)}|${x.i}`;return x.noStart?`<tr><td class="en"><b>${esc(x.p.no)}</b><div class="hint">${esc(x.p.sup)}</div></td><td>${esc(rtShort(x.l.desc))}<div class="hint">${tr("Ordered","المطلوب")} ${x.l.qty} ${esc(x.l.unit)}</div></td>
+  <td colspan="3"><div style="display:flex;gap:8px;flex-wrap:wrap;align-items:end"><label>${tr("Rental started in","بدأ الإيجار في")}<br><input type="month" data-rts="${id}" value="${ym}"></label>
+  <label>${tr("Units confirmed per month","الوحدات المؤكدة شهرياً")}<br><input type="number" min="1" step="1" style="width:90px" data-rtp="${id}" value="1"></label>
+  <button class="b g sm" data-rtset="${id}">${tr("Save start","حفظ البداية")}</button></div><div class="hint">${tr("Asked once per rental. E.g. 12 generators × 24 months = 288 unit-months → 12 per month.","يُسأل مرة واحدة لكل إيجار.")}</div></td></tr>`
+  :`<tr><td class="en"><b>${esc(x.p.no)}</b><div class="hint">${esc(x.p.sup)}</div></td><td>${esc(rtShort(x.l.desc))}</td><td><b>${esc(rtMon(x.m))}</b><div class="hint">${tr("month","الشهر")} ${x.k} ${tr("of","من")} ${x.s.n}${x.s.per>1?` · ${x.s.per} ${esc(x.l.unit)}`:""}</div></td>
+  <td class="num">${money(x.s.per*(+x.l.price||0))}</td><td><div style="display:flex;gap:6px;flex-wrap:wrap;align-items:center"><input class="en" style="width:150px" data-rtr="${id}|${x.m}" placeholder="${esc(tr("Invoice / DN ref. (optional)","رقم الفاتورة (اختياري)"))}">
+  <button class="b g sm" data-rtok="${id}|${x.m}">✔ ${tr("Confirm month","تأكيد الشهر")}</button>
+  <input style="width:150px" data-rtw="${id}|${x.m}" placeholder="${esc(tr("Reason if not received","السبب إن لم يُستلم"))}"> <button class="b r sm" data-rtno="${id}|${x.m}">${tr("Not received","لم يُستلم")}</button></div></td></tr>`;}).join("")}</table></div>`;}
+function rtFind(id){const [no,i]=id.split("|");const p=(D.pos||[]).find(x=>x.no===no);return p&&p.lines[+i]?{p,l:p.lines[+i]}:null;}
+function rtBind(){const who=()=>(typeof LOCAL!=="undefined"&&LOCAL.user)||"";
+ document.querySelectorAll("[data-rtset]").forEach(b=>b.onclick=()=>{const id=b.dataset.rtset,x=rtFind(id);if(!x)return;const m=document.querySelector(`[data-rts="${id}"]`).value,per=Math.floor(+document.querySelector(`[data-rtp="${id}"]`).value||0);
+  if(!/^\d{4}-\d{2}$/.test(m))return toast("✖ "+tr("Choose the start month.","اختر شهر البداية."));if(!(per>=1)||per>(+x.l.qty||0))return toast("✖ "+tr("Units per month must be between 1 and the ordered quantity.","عدد الوحدات الشهرية غير صحيح."));
+  x.l.rentStart=m;x.l.rentPer=per;persist();render(true);toast("✔ "+tr("Rental start saved","حُفظت بداية الإيجار"));});
+ document.querySelectorAll("[data-rtok]").forEach(b=>b.onclick=()=>{const [no,i,m]=b.dataset.rtok.split("|"),x=rtFind(no+"|"+i);if(!x)return;const s=rtState(x.l);if(!s||!s.due.includes(m))return render(true);
+  const r=(document.querySelector(`[data-rtr="${b.dataset.rtok}"]`).value||"").trim();x.l.rcv=[...(x.l.rcv||[]),{qty:s.per,ref:(r?r+" · ":"")+tr("Rental","إيجار")+" "+m,m,by:who(),date:today()}];persist();render(true);toast("✔ "+rtMon(m)+" "+tr("confirmed","تم التأكيد"));});
+ document.querySelectorAll("[data-rtno]").forEach(b=>b.onclick=()=>{const [no,i,m]=b.dataset.rtno.split("|"),x=rtFind(no+"|"+i);if(!x)return;const w=(document.querySelector(`[data-rtw="${b.dataset.rtno}"]`).value||"").trim();
+  if(!w)return toast("✖ "+tr("Write why the month was not received.","اكتب سبب عدم الاستلام."));x.l.rtSkip=[...(x.l.rtSkip||[]),{m,reason:w,by:who(),date:today()}];persist();render(true);toast("✔ "+rtMon(m)+" — "+tr("not received","لم يُستلم"));});}
+{const V=VIEWS.po;VIEWS.po=()=>{let h=V();if(!rtMine())return h;const c=rtCard();if(!c)return h;const i=h.indexOf('<div class="card">');return i>-1?h.slice(0,i)+c+h.slice(i):c+h;};}
+{const B=BIND.po;BIND.po=()=>{B&&B();rtBind();};}
+/* the Receipts table suggests one month (not the whole contract) on rental lines, and lists months marked not received */
+{const R=poRcvDraw;poRcvDraw=function(){R.apply(this,arguments);const p=(D.pos||[]).find(x=>x.no===($("#rPo")||{}).value);if(!p)return;
+ p.lines.forEach((l,i)=>{if(!RT_UNIT(l.unit)||!((+l.qty||0)>1))return;const q=document.querySelector(`#rLines [data-rq="${i}"]`);if(q)q.value=Math.min(+l.rentPer||1,+q.value||1);
+  const td=document.querySelectorAll("#rLines tr")[i+1];const c=td&&td.children[1];if(c)c.insertAdjacentHTML("beforeend",(l.rtSkip||[]).map(s=>`<div class="hint" style="color:#B91C1C">${tr("Not received","لم يُستلم")} ${esc(s.m)} · ${esc(s.reason)} · ${esc(s.by||"")} ${s.date}</div>`).join("")+`<div class="hint">${l.rentStart?tr("Monthly rental from","إيجار شهري من")+" "+esc(rtMon(l.rentStart)):tr("Monthly rental – set its start month in “Monthly rentals to confirm” above","إيجار شهري – حدّد شهر البداية في البطاقة أعلاه")}</div>`);});};}
+/* banner on every screen */
+{const R0=render;render=function(k){R0(k);try{if(!GAS&&!D.pos)return;if(view==="po"||document.getElementById("rtBan")||!rtMine())return;const due=rtDue(),n=due.filter(x=>!x.noStart).length,ns=due.filter(x=>x.noStart).length;if(!n&&!ns)return;
+ const first=due.find(x=>!x.noStart),m=$("#main"),b=document.createElement("div");b.id="rtBan";b.className="banner";b.style.cssText="cursor:pointer;background:#FFF7ED;border-color:#B45309;color:#7C2D12";
+ b.innerHTML=`🔔 ${n?`<b>${n}</b> ${tr("rental month(s) to confirm","شهر إيجار بانتظار التأكيد")}${first?` – ${esc(first.p.sup.split(" ")[0])}: ${esc(rtShort(first.l.desc).slice(0,45))} · <b>${esc(rtMon(first.m))}</b>`:""}`:""}${n&&ns?" · ":""}${ns?`<b>${ns}</b> ${tr("rental(s) need a start month","إيجار يحتاج شهر بداية")}`:""} – ${tr("open","افتح")}`;
+ b.onclick=()=>{go("po");setTimeout(()=>{const c=document.getElementById("rtCard");if(c)c.scrollIntoView({block:"start"});},50);};m.prepend(b);}catch(e){console.warn("rtBan",e);}};}
+
 /* ===================== Update 117: Microsoft 365 connection TEST mode =====================
    Opens only with the link  https://midu-team.github.io/hub/?m365test  – nobody else is affected.
    It signs in with the app registration from IT, shows which permissions were granted and whether the
