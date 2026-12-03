@@ -30,7 +30,7 @@ Many screens check `GAS` (any backend) vs `LOCAL.connected` (folder mode) vs `M3
 - `D` is the whole in-memory database: one array per collection (`items, stock, emps, assets, docs, prs, cqs, pos, invs, ut, dns, punches, mcl, mreq, areq, …`; `budget` is an object). `seed()` builds the demo data; `emptyD()` is the shape used when a backend loads.
 - `KEYS` gives each collection's record-key function. `snapshot()` stores a JSON copy of every record in `SNAP`; `persist()` diffs `D` against `SNAP` and sends only changed records through `upsertMany`. **After mutating `D`, call `persist()`** — that is the only save path.
 - Adding a new collection: add `KEYS.<coll>=r=>…` and `D.<coll>=D.<coll>||[]` (see Update 50 `pca`, Update 54 `cost`), add it to `COLL_AREA` in `local.js` if it belongs to an area, and to `M365_LISTS` in `m365.js` for SharePoint.
-- `loadServer()` reloads everything via `getAll()`; navigating after 5 minutes triggers a reload automatically.
+- `loadServer()` reloads everything via `getAll()`; navigating after 5 minutes starts `bgRefresh()` (Update 152): the screen opens at once from memory, the reload runs in the background, and the screen is redrawn with `render(true)` only if no modal is open and no field focused. A reload that overlaps a `persist()` (tracked by `PCOUNT`) is discarded. Never make `go()` wait for `loadServer()` again.
 
 ## How `index.html` is organised
 

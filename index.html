@@ -248,11 +248,11 @@ function syncState(st,txt){const e=document.getElementById("sync");if(!e)return;
 function persist(){if(typeof LOCAL!=="undefined"&&LOCAL.connected&&LOCAL.readOnly){toast("👁 "+tr("View only — changes are not saved.","عرض فقط — لا يتم حفظ التغييرات."));loadServer(()=>render());return;}if(!GAS){try{localStorage.setItem(KEY,JSON.stringify(D))}catch(e){}return;}
  if(!LASTLOAD){syncState("err",tr("data not loaded yet","البيانات لم تُحمّل بعد"));return;}
  const out={},sent={};for(const k in KEYS){const ch=rowsOf(k).filter(r=>SNAP[k]?.[KEYS[k](r)]!==JSON.stringify(r));if(ch.length){out[k]=ch;sent[k]=ch.map(r=>[KEYS[k](r),JSON.stringify(r)]);}}
- if(!Object.keys(out).length)return;syncState("saving");
+ if(!Object.keys(out).length)return;PCOUNT++;syncState("saving");
  GAS.withSuccessHandler(()=>{if(!(typeof LOCAL!=="undefined"&&LOCAL.connected))for(const k in sent){SNAP[k]=SNAP[k]||{};sent[k].forEach(([key,j])=>SNAP[k][key]=j);}syncState("ok");})
     .withFailureHandler(e=>{syncState("err",e&&e.message);toast("✖ "+(e&&e.message||"Error"));}).upsertMany(out);}
-function loadServer(cb){if(!GAS){cb&&cb();return;}syncState("loading");
- GAS.withSuccessHandler(res=>{MISSING=res._missing||[];DBEMPTY=MISSING.length>0;
+function loadServer(cb,keepIf){if(!GAS){cb&&cb();return;}syncState("loading");
+ GAS.withSuccessHandler(res=>{if(keepIf&&!keepIf()){syncState("ok");return;}MISSING=res._missing||[];DBEMPTY=MISSING.length>0;
    for(const k in KEYS){if(k!=="budget")D[k]=res[k]||[];}
    m365Refs();
    D.budget={};(res.budget||[]).forEach(b=>D.budget[b.cc]={CAPEX:+b.CAPEX||0,OPEX:+b.OPEX||0});CC.forEach(c=>D.budget[c]=D.budget[c]||{CAPEX:0,OPEX:0});
@@ -281,6 +281,16 @@ function m365Refs(){
  drawSite();}
 const emptyD=()=>({areq:[],items:[],stock:[],emps:[],assetTypes:[],assets:[],docs:[],prs:[],cqs:[],pos:[],invs:[],budget:{},rates:[],ut:[],uitems:[],dns:[],punches:[],mcl:[],mreq:[]});
 let LASTLOAD=0;
+/* Update 152: opening a screen never waits for SharePoint. After 5 minutes the data is refreshed in the background;
+   the open screen is then redrawn (keeping what was typed) only if no window is open and nothing is being typed.
+   A refresh that overlaps a save is dropped (and retried at the next click), so a just-saved record never disappears. */
+let PCOUNT=0,BGLOAD=false;
+function bgRefresh(){if(BGLOAD||!GAS)return;BGLOAD=true;const last=LASTLOAD;LASTLOAD=Date.now();const p0=PCOUNT;
+ loadServer(()=>{BGLOAD=false;const a=document.activeElement;
+  if($("#ov").classList.contains("on")||(a&&/^(INPUT|TEXTAREA|SELECT)$/.test(a.tagName)))return;
+  const st=$("#main").scrollTop;render(true);$("#main").scrollTop=st;},
+  ()=>{if(PCOUNT!==p0){BGLOAD=false;LASTLOAD=last;return false;}return true;});
+ setTimeout(()=>{BGLOAD=false;},60000);}
 function loadSample(){if(GAS)return;snapshot();SNAP={};persist();DBEMPTY=false;render();}
 
 /* ============================ HELPERS ============================ */
@@ -388,7 +398,7 @@ function drawAcct(){const a=$("#acct");if(!a)return;const btn=(id,txt,bg)=>`<but
 if(BUILD==="en")$("#langBox").style.display="none";
 $("#lgEN").onclick=()=>{L="en";applyLang()};$("#lgAR").onclick=()=>{L="ar";applyLang()};
 $("#site").onchange=()=>render(true);
-function go(v){if(!M365.can(v))return toast(tr("You do not have access to this screen.","ليس لديك صلاحية لهذه الشاشة."));if(GAS&&Date.now()-LASTLOAD>300000){view=v;drawNav();return loadServer(()=>render());}view=v;try{history.replaceState(null,"","#"+v)}catch(e){}drawNav();render();$("main").scrollTop=0;}
+function go(v){if(!M365.can(v))return toast(tr("You do not have access to this screen.","ليس لديك صلاحية لهذه الشاشة."));view=v;try{history.replaceState(null,"","#"+v)}catch(e){}drawNav();render();$("main").scrollTop=0;if(GAS&&LASTLOAD&&Date.now()-LASTLOAD>300000)bgRefresh();}
 const KEEP={};
 function render(keep){if(!M365.can(view)){const f=navAllowed().find(n=>n.length>1);if(f)view=f[1];else{$("#main").innerHTML=head(tr("No access","لا توجد صلاحية"),tr("Your account is not in the Hub Users list yet. Ask Logistics to add you.","حسابك غير مضاف في قائمة مستخدمي المنصة بعد. اطلب من قسم اللوجستيات إضافتك."));return;}}
  if(keep)saveDraft();try{$("#main").innerHTML=VIEWS[view]();BIND[view]&&BIND[view]();}catch(e){console.error(e);$("#main").innerHTML=head(tr("Not available yet","غير متاح بعد"),tr("This screen needs data that is not in SharePoint yet","هذه الشاشة تحتاج بيانات غير موجودة في SharePoint بعد")+" ("+esc(e.message)+").");}if(keep)loadDraft();}
