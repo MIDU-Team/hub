@@ -5891,6 +5891,55 @@ const M365T_CLIENT="a33dabca-cf36-4556-b493-426d16d6f26b";
    POs waiting for the FM move straight to the PD. FM signatures already given stay on the record and on the print. CQS route (FM → PD) is unchanged. */
 {const F=apChain;apChain=function(k,d){const c=F(k,d);return k==="po"?c.filter(r=>r!=="FM"):c;};}
 {const F=apCell;apCell=function(k,d,r){if(k==="po"&&r==="FM"&&!(d&&d.ap&&d.ap.some(a=>a.role==="FM")))return `<span style="font-size:8px">${tr("Not required","غير مطلوب")}</span>`;return F(k,d,r);};}
+/* ===================== Update 169: Project approvers – each project (from the cost center prefix: ASP, MED, CEER, RUH, HO) has its own
+   Project Director (signs PR + PO) and CEO. ASP keeps Najed until changed. A project with no PD set cannot send a PO for approval.
+   Collection "projs" {code,name,pd,ceo,by,at} in 03 Procurement. Screen "Project approvers" (view projap, edit = admin).
+   PO screen: Project filter above "PR with approved CQS" + the approval route of the chosen PR. (Azzam, 3 Dec 2026) */
+["projs"].forEach(c=>{if(typeof LOCAL_COLLS!=="undefined"&&!LOCAL_COLLS.includes(c))LOCAL_COLLS.push(c);});
+if(typeof COLL_AREA!=="undefined")COLL_AREA.projs="pr";if(typeof VIEW_AREA!=="undefined")VIEW_AREA.projap="pr";if(typeof XL_NAMES!=="undefined")XL_NAMES.projs="Project approvers";
+KEYS.projs=r=>r.code;D.projs=D.projs||[];
+if(typeof M365_ROLES!=="undefined"){["procurement","management","finance","logistics"].forEach(r=>{const x=M365_ROLES[r];if(Array.isArray(x)&&!x.includes("projap"))x.push("projap");});}
+const PJ_CODES=()=>[...new Set(CC.map(projOf).concat((D.projs||[]).map(r=>r.code)))];
+const pjRec=c=>(D.projs||[]).find(r=>r.code===c&&!r.deleted)||{};
+const pjOfDoc=(k,d)=>projOf(k==="cqs"?((prOf(d)||{}).cc||d.cc):d.cc);
+function pjWho(c,r){const x=pjRec(c);if(r==="PD")return x.pd||(c==="ASP"||c==="Other"?APPR.PD:"");if(r==="CEO")return x.ceo||APPR.CEO;if(r==="FM")return APPR.FM;return "";}
+const pjAdmin=()=>{try{return typeof M365==="undefined"||!M365.can||M365.can("users");}catch(e){return false;}};
+let PJ_SEL="";
+{const F=apWho;apWho=function(k,d,r){if(d&&(k==="pr"||k==="cqs"||k==="po")&&(r==="PD"||r==="CEO"))return pjWho(pjOfDoc(k,d),r);return F(k,d,r);};}
+/* PRs waiting for the PD: by the PR's project, not only the ASP PD */
+{const F=apWaiting;apWaiting=function(){const out=F().filter(x=>x[0]!=="pr");D.prs.forEach(p=>{if(p.status==="PD"&&!p.pd&&apCan("pr",p,"PD"))out.unshift(["pr",p,"PD"]);});return out;};}
+{const N0=NAV;NAV=()=>{const n=N0();if(n.some(x=>x[1]==="projap"))return n;let i=n.findIndex(x=>x[1]==="rtts");if(i<0)i=n.findIndex(x=>x[1]==="po");if(i>-1)n.splice(i+1,0,[1,"projap","🏗️","#0F766E",tr("Project approvers","معتمدو المشاريع")]);return n;};}
+VIEWS.projap=()=>{const ed=pjAdmin(),U=(typeof LOCAL!=="undefined"&&Array.isArray(LOCAL.users))?LOCAL.users:[];
+ const names=[...new Set(Object.values(APPR).concat(U.filter(u=>u.active!==false).map(u=>u.name)))].filter(Boolean).sort();
+ const rows=PJ_CODES().map(c=>{const x=pjRec(c),ccs=CC.filter(k=>projOf(k)===c),nPr=(D.prs||[]).filter(p=>projOf(p.cc)===c).length,nPo=(D.pos||[]).filter(p=>p.kind==="PO"&&projOf(p.cc)===c).length;
+  const def={pd:c==="ASP"||c==="Other"?APPR.PD:tr("— not set —","— غير محدد —"),ceo:APPR.CEO};
+  const inp=(f,ph,list)=>ed?`<input class="pjI" data-c="${esc(c)}" data-f="${f}" ${list?'list="pjNames"':""} value="${esc(x[f]||"")}" placeholder="${esc(ph)}" style="min-width:170px">`:(x[f]?`<b>${esc(x[f])}</b>`:`<span class="hint">${esc(ph)}</span>`);
+  return `<tr><td><b class="en">${esc(c)}</b></td><td class="en" style="font-size:12px">${esc(ccs.join(", "))}</td><td>${inp("name",tr("Project name","اسم المشروع"),false)}</td><td>${inp("pd",def.pd,true)}</td><td>${inp("ceo",def.ceo,true)}</td><td class="num">${nPr} / ${nPo}</td><td>${pjWho(c,"PD")?tag(tr("Ready","جاهز"),"g"):tag(tr("PD missing","مدير المشروع غير محدد"),"r")}</td></tr>`;}).join("");
+ return head(tr("Project approvers","معتمدو المشاريع"),tr("Who approves purchase requests and POs for each project. The project comes from the cost center (ASP-CON → ASP).","من يعتمد طلبات وأوامر الشراء لكل مشروع. المشروع يُؤخذ من مركز التكلفة (ASP-CON ← ASP)."))+
+ `<div class="card"><table class="t"><thead><tr><th>${tr("Project","المشروع")}</th><th>${tr("Cost centers","مراكز التكلفة")}</th><th>${tr("Name","الاسم")}</th><th>${tr("Project Director – signs PR and PO","مدير المشروع – يعتمد الطلب والأمر")}</th><th>${tr("CEO – PO above","الرئيس التنفيذي – أمر فوق")} ${money(CEO_LIMIT)} SAR</th><th class="num">PR / PO</th><th>${tr("Status","الحالة")}</th></tr></thead><tbody>${rows}</tbody></table>
+ ${ed?`<datalist id="pjNames">${names.map(n=>`<option value="${esc(n)}">`).join("")}</datalist><div class="btns" style="margin-top:12px"><button class="b" id="pjSave">💾 ${tr("Save","حفظ")}</button></div>`:`<p class="hint">${tr("Only the Hub admin can change the approvers.","فقط مسؤول المنصة يمكنه تغيير المعتمدين.")}</p>`}
+ <p class="hint" style="margin-top:10px">${tr("Empty = the default shown in grey. Comparisons (CQS) are approved by the Finance Manager","فارغ = القيمة الرمادية. المقارنات يعتمدها المدير المالي")} (${esc(APPR.FM)}) ${tr("and then the project's PD. Every approver needs a Hub user with a PIN.","ثم مدير المشروع. كل معتمد يحتاج مستخدماً في المنصة ورمزاً سرياً.")}</p></div>`;};
+BIND.projap=()=>{const b=$("#pjSave");if(!b)return;b.onclick=()=>{const M={};document.querySelectorAll(".pjI").forEach(i=>{(M[i.dataset.c]=M[i.dataset.c]||{})[i.dataset.f]=i.value.trim();});
+ const U=(typeof LOCAL!=="undefined"&&Array.isArray(LOCAL.users))?LOCAL.users.map(u=>whL(u.name)):[],unk=[];let n=0;D.projs=D.projs||[];
+ Object.entries(M).forEach(([c,v])=>{let x=D.projs.find(r=>r.code===c);if(x&&["name","pd","ceo"].every(f=>(x[f]||"")===(v[f]||"")))return;if(!x&&!v.name&&!v.pd&&!v.ceo)return;
+  if(!x){x={code:c};D.projs.push(x);}Object.assign(x,{name:v.name||"",pd:v.pd||"",ceo:v.ceo||"",by:apMe()||"",at:new Date().toISOString()});n++;
+  [v.pd,v.ceo].forEach(p=>{if(p&&U.length&&!U.includes(whL(p)))unk.push(p);});});
+ if(!n)return toast(tr("Nothing changed","لا يوجد تغيير"));persist();render();
+ toast("✔ "+tr("Saved","تم الحفظ")+(unk.length?" – ⚠ "+tr("not a Hub user yet:","ليس مستخدماً في المنصة بعد:")+" "+[...new Set(unk)].join(", "):""));};};
+/* PO screen: Project filter + approval route; no PD for the project = cannot send */
+{const B=BIND.po;BIND.po=()=>{B&&B();const pr=$("#oPr");if(!pr||$("#oProj"))return;const card=pr.closest(".card");if(!card)return;
+ const opts=[...pr.options].map(o=>({o,v:o.value,pj:o.value?projOf((D.prs.find(p=>p.no===o.value)||{}).cc):""}));
+ const bar=document.createElement("div");bar.id="oProjBar";bar.style.cssText="display:flex;gap:10px 14px;align-items:center;flex-wrap:wrap;margin:0 0 12px;padding:8px 12px;border:1px solid #E3E7EF;border-radius:8px;background:#F8FAFC;font-size:13px";
+ bar.innerHTML=`<label style="font-weight:700;margin:0">${tr("Project","المشروع")}</label><select id="oProj" style="width:auto;min-width:150px"><option value="">${tr("All projects","كل المشاريع")}</option>${PJ_CODES().map(c=>`<option value="${esc(c)}">${esc(c)}${pjRec(c).name?" – "+esc(pjRec(c).name):""} (${opts.filter(x=>x.pj===c).length})</option>`).join("")}</select><span id="oRoute"></span>`;
+ const h2=card.querySelector("h2");if(h2)h2.insertAdjacentElement("afterend",bar);else card.prepend(bar);
+ const route=()=>{const p=D.prs.find(x=>x.no===pr.value),s=$("#oSave"),el=$("#oRoute");if(!el)return;if(!p){el.innerHTML="";if(s){s.disabled=false;s.style.opacity="";}return;}
+  const c=projOf(p.cc),pd=pjWho(c,"PD");
+  el.innerHTML=pd?`${tr("Approval","الاعتماد")}: <b>${esc(pd)}</b> (PD) → <b>${esc(pjWho(c,"CEO"))}</b> (CEO, ${tr("only above","فقط فوق")} ${money(CEO_LIMIT)} SAR ${tr("excl. VAT","بدون ضريبة")})`:`<span style="color:#C00000;font-weight:700">⚠ ${tr("No Project Director set for","لا يوجد مدير مشروع لـ")} ${esc(c)} – ${tr("the admin adds it in Project approvers. The PO cannot be sent for approval yet.","يضيفه المسؤول في معتمدو المشاريع. لا يمكن إرسال أمر الشراء للاعتماد بعد.")}</span>`;
+  if(s){s.disabled=!pd;s.style.opacity=pd?"":".5";}};
+ const filt=(keep)=>{const v=$("#oProj").value;PJ_SEL=v;opts.forEach(x=>{if(!x.v)return;const show=!v||x.pj===v;x.o.hidden=!show;x.o.disabled=!show;});
+  const cur=opts.find(x=>x.v===pr.value);if(v&&(!cur||cur.pj!==v)){const f=opts.find(x=>x.v&&x.pj===v);pr.value=f?f.v:"";if(!keep)pr.dispatchEvent(new Event("change"));}route();};
+ $("#oProj").onchange=()=>filt(false);pr.addEventListener("change",route);
+ if(PJ_SEL&&PJ_CODES().includes(PJ_SEL)){$("#oProj").value=PJ_SEL;filt(false);}else route();};}
 </script>
 </body>
 </html>
