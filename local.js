@@ -281,7 +281,15 @@ async function localGetAll() {
   out._missing = [];
   return out;
 }
-async function localUpsertMany(payload) {
+/* (3 Dec 2026) saves run one after the other: a save that starts while the previous one is still writing (e.g. "Save" then the PIN
+   signature a few seconds later, on SharePoint) waits for it, so it sees its own document and never takes it for another PC's. */
+let LOCAL_SAVE_Q = Promise.resolve();
+function localUpsertMany(payload) {
+  const run = LOCAL_SAVE_Q.then(() => localUpsertManyNow(payload));
+  LOCAL_SAVE_Q = run.catch(() => {});
+  return run;
+}
+async function localUpsertManyNow(payload) {
   if (LOCAL.readOnly) throw new Error("View only — this user cannot save changes.");
   const now = new Date().toISOString(), result = {}, others = [], hist = {}, renamed = []; let merged = 0;
   for (const name of Object.keys(payload || {})) {
@@ -296,7 +304,10 @@ async function localUpsertMany(payload) {
     SNAP[name] = SNAP[name] || {};
     payload[name].forEach(rec => {
       /* (26 Nov 2026) two PCs saved a NEW document with the same number at the same time: keep both, give ours the next free number */
-      if (name === "docs" && rec.no && !SNAP[name][rec.no] && file.records[rec.no] && strip(file.records[rec.no]) !== strip(rec) && /-\d+$/.test(rec.no)) {
+      /* (3 Dec 2026) …but NOT when it is the same document saved again (e.g. signed with the PIN a few seconds after "Save", before the
+         first save had finished on SharePoint): same creation time = same document, so it keeps its number (MDS-20261203-01/-02 case) */
+      const sameDoc = (a, b) => !!(a && b && a.entered && b.entered && a.entered.at && a.entered.at === b.entered.at && a.type === b.type);
+      if (name === "docs" && rec.no && !SNAP[name][rec.no] && file.records[rec.no] && strip(file.records[rec.no]) !== strip(rec) && /-\d+$/.test(rec.no) && !sameDoc(file.records[rec.no], rec)) {
         const old = rec.no, base = old.replace(/-\d+$/, "-"), w = old.match(/-(\d+)$/)[1].length;
         let n = +old.match(/-(\d+)$/)[1]; while (file.records[base + String(n).padStart(w, "0")]) n++;
         rec.no = base + String(n).padStart(w, "0"); renamed.push(old + " → " + rec.no);
