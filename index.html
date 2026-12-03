@@ -6061,6 +6061,30 @@ function recMatch(M,P){const r2x=v=>Math.round(v*100)/100,inP=cc=>projOf(cc)===P
  ${row(`<b>= ${tr("CAPEX & OPEX","CAPEX & OPEX")} · ${esc(REC_P)} · ${monthName(REC_M)}</b>`,`<b>${money(r.tot)}</b>`,"border-top:2px solid #1B2537")}</table>
  <p class="hint" style="margin-top:8px">${tr("PO costs count in CAPEX & OPEX from the PO itself; when their supplier invoice is registered it is not counted twice. Utilities come from the daily readings × rates.","تكاليف أوامر الشراء تُحسب من الأمر نفسه؛ وعند تسجيل فاتورتها لا تُحسب مرتين. الخدمات من القراءات اليومية × الأسعار.")}</p></div>`;
  const i=h.lastIndexOf('<div class="card">');h=i>-1?h.slice(0,i)+card+h.slice(i):h+card;}catch(e){console.warn("rec",e);}return h;};}
+/* ===================== Update 179: MIDU Steel purchases become registered invoices on cost center ASP-STL (Azzam, 3 Dec 2026) =====================
+   The 4 purchases that were built into the code (Update 64: TV/fridge/kettle/microwave, 3 A/C units, TV stand, Nespresso) are written once
+   into Supplier invoices (D.cost) – CAPEX, cost center MIDU Steel (ASP-STL), their invoice month, VAT as on the invoices – by the admin's PC.
+   From then on the built-in copies are no longer added to CAPEX & OPEX, so nothing is counted twice. */
+const MS_MOVE=[
+ {no:"27-09-2026",sup:"Appliances shop (invoice 27-09-2026)",date:"2026-09-27",desc:"TV 70\", fridge, kettle & microwave for MIDU Steel",excl:2026.09,vat:303.91,cat:"IT & electronics",u:null,n:"Invoices to Osama (3 Oct)"},
+ {no:"7-156",sup:"Al-Marhabi",date:"2026-09-05",desc:"3 split A/C units for the MIDU Steel porta cabin (3 × 1,725.65)",excl:4501.7,vat:675.25,cat:"Furniture & fit-out",u:null,n:"Invoices to Osama (3 Oct)"},
+ {no:"001383",sup:"Rukn Al-Hindawiya",date:"2026-09-28",desc:"TV stand for MIDU Steel",excl:270,vat:40.5,cat:"Furniture & fit-out",u:null,n:"Invoices to Osama (3 Oct)"},
+ {no:"STR-000026",sup:"Nespresso",date:"2026-11-09",desc:"Nespresso Essenza Mini D30 for MIDU Steel",excl:651.3,vat:97.7,cat:"Cleaning & pantry",u:"nes",n:"Nespresso receipt (Bandar, 26 Nov)"}];
+const msKey=m=>"MIDU Steel|"+m.sup+"|"+m.no;
+const msMoved=m=>(D.cost||[]).some(v=>v.key===msKey(m)&&!v.cancelled);
+{const C=cxLines;cxLines=function(){return C().filter(x=>!(x.src==="po"&&x.order===tr("Invoice","فاتورة")&&x.cc===STEEL_CC()&&MS_MOVE.some(m=>m.date.slice(0,7)===x.m&&Math.abs(m.excl-(+x.amt||0))<0.01&&msMoved(m))));};}
+let MS_DONE=false;
+function msMigrate(){if(MS_DONE)return;if(typeof LOCAL==="undefined"||!LOCAL.connected||LOCAL.readOnly||!(LOCAL.roles||[]).includes("admin"))return;MS_DONE=true;
+ const add=MS_MOVE.filter(m=>!msMoved(m)&&!(D.cost||[]).some(v=>v.key===msKey(m)));if(!add.length)return;
+ D.cost=[...(D.cost||[]),...add.map(m=>({key:msKey(m),no:m.no,date:m.date,month:m.date.slice(0,7),cc:STEEL_CC(),type:"Supplier invoice",sup:m.sup,excl:m.excl,vat:m.vat,total:Math.round((m.excl+m.vat)*100)/100,desc:m.desc,rebill:"",cls:"CAPEX",cat:m.cat,dept:"Admin / HR",by:apMe(),paid:"",rent:"",moved:"Update 179 – was built into the Hub (Update 64)",att:{name:m.n,url:m.u==="nes"?NES_LINK:MS_LINK}}))];
+ persist();toast("✔ "+add.length+" "+tr("MIDU Steel purchases moved to Supplier invoices (ASP-STL)","مشتريات MIDU Steel نُقلت إلى فواتير الموردين (ASP-STL)"));}
+{const R0=render;render=function(x){try{if(LASTLOAD)msMigrate();}catch(e){console.warn("ms",e);}return R0(x);};}
+/* registered invoices table: also "by cost center" (ASP-STL = MIDU Steel shows on its own row) */
+{const V=VIEWS.costs;if(V)VIEWS.costs=()=>{let h=V();try{const ccName={"ASP-STL":"MIDU Steel","ASP-CON":"Concrete Division","ASP-CONST":"MIDU"};
+ h=h.replace(/(<option value="dept"[^>]*>[^<]*<\/option>)/,`$1<option value="cc" ${COST_BY==="cc"?"selected":""}>${tr("by cost center","حسب مركز التكلفة")}</option>`);
+ if(COST_BY==="cc"){const all=costRows().filter(r=>r.month.startsWith(COST_Y)),L=[...new Set(all.map(r=>r.cc||"—"))].sort(),mi=r=>+r.month.slice(5,7)-1;
+  const tb=`<table class="t"><tr><th>${tr("Cost center","مركز التكلفة")}</th>${MONS.map(m=>`<th class="num">${m}</th>`).join("")}<th class="num">${tr("Total","الإجمالي")}</th></tr>${L.map(k=>{const R=all.filter(r=>(r.cc||"—")===k);return `<tr><td><b class="en">${esc(k)}</b>${ccName[k]?` <span class="hint">${esc(ccName[k])}</span>`:""}</td>${MONS.map((_,m)=>{const v=R.filter(r=>mi(r)===m).reduce((a,r)=>a+r.excl,0);return `<td class="num">${v?money(v):"<span class='hint'>–</span>"}</td>`;}).join("")}<td class="num"><b>${money(R.reduce((a,r)=>a+r.excl,0))}</b></td></tr>`;}).join("")}</table>`;
+  h=h.replace(/<div style="overflow-x:auto"><table class="t">[\s\S]*?<\/table><\/div>/,`<div style="overflow-x:auto">${tb}</div>`);}}catch(e){console.warn("bycc",e);}return h;};}
 {const B=BIND.costs;if(B)BIND.costs=()=>{B();try{const rc=$("#recCard"),t=tr("Registered invoices per month (SAR, excl. VAT)","الفواتير المسجلة شهرياً (ريال، قبل الضريبة)"),h2=[...document.querySelectorAll("#main h2")].find(x=>x.textContent.includes(t)),c=h2&&h2.closest(".card");if(rc&&c&&c!==rc)c.after(rc);}catch(e){}const m=$("#recM"),p=$("#recP");if(m)m.onchange=()=>{REC_M=m.value;render();};if(p)p.onchange=()=>{REC_P=p.value;render();};};}
 {const B=BIND.pcash;if(B)BIND.pcash=()=>{B();try{if(typeof bindDocBtns==="function")bindDocBtns();}catch(e){}document.querySelectorAll("[data-pcok]").forEach(b=>b.onclick=()=>{const p=D.pos.find(x=>x.no===b.dataset.pcok);if(!p)return;p.fin="Approved";persist();render();toast("✔ "+tr("Petty cash voucher approved","تم اعتماد سند النثرية"));});};}
 </script>
