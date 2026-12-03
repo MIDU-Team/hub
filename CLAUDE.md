@@ -40,6 +40,7 @@ Many screens check `GAS` (any backend) vs `LOCAL.connected` (folder mode) vs `M3
 - Access control: `M365_ROLES` (in `m365.js`) lists which view ids each role may open; `M365.can(view)` is used by both backends. New screens must be added to the relevant roles or they will be hidden for non-admins.
 - Helpers used everywhere: `$` (querySelector), `esc` (HTML-escape — always use it on data), `toast`, `head`, `fld`, `tag`, `today()`, `iso()`.
 - Printable documents (GRN/MDS/MRS, PO, debit notes, reports) are HTML built with `.doc*` CSS classes, shown in the modal, and turned into PDFs by html2pdf; `pdfFolder()` picks the destination folder.
+- Signed copies / uploaded scans (Update 156): always `<section>/Signed copies/<document type>/…` in MIDU Hub Data. `SG_MAP` + `sgFix()` translate the old folder names; `saveAtt`, `LOCAL.uploadDoc`, `M365.uploadDoc` and `LOCAL.readDoc` are wrapped with it (reads try the new path first, then the stored one). Add any new upload type under its section's `Signed copies` folder; printouts (unsigned) stay in their own folders.
 
 ## Deploying changes
 

@@ -5561,7 +5561,7 @@ function rtCard(){const due=rtDue();if(!due.length)return "";const ym=today().sl
   <label>${tr("Units confirmed per month","الوحدات المؤكدة شهرياً")}<br><input type="number" min="1" step="1" style="width:90px" data-rtp="${id}" value="1"></label>
   <button class="b g sm" data-rtset="${id}">${tr("Save start","حفظ البداية")}</button></div><div class="hint">${tr("Asked once per rental. E.g. 12 generators × 24 months = 288 unit-months → 12 per month.","يُسأل مرة واحدة لكل إيجار.")}</div></td></tr>`
   :`<tr><td class="en"><b>${esc(x.p.no)}</b><div class="hint">${esc(x.p.sup)}</div></td><td>${esc(rtShort(x.l.desc))}</td><td><b>${esc(rtMon(x.m))}</b><div class="hint">${tr("month","الشهر")} ${x.k} ${tr("of","من")} ${x.s.n}${x.s.per>1?` · ${x.s.per} ${esc(x.l.unit)}`:""}</div></td>
-  <td class="num">${money(x.s.per*(+x.l.price||0))}</td><td><div style="display:flex;gap:6px;flex-wrap:wrap;align-items:center"><label class="hint" title="${esc(tr("Quantity invoiced for this month – change it when the supplier charged part of the month (days on site ÷ days in month)","الكمية المفوترة لهذا الشهر – غيّرها عند احتساب جزء من الشهر"))}">${tr("Qty","الكمية")} <input class="en num" type="number" min="0" step="any" style="width:80px" data-rtq="${id}|${x.m}" value="${x.s.per}"></label><input class="en" style="width:150px" data-rtr="${id}|${x.m}" placeholder="${esc(tr("Invoice / DN ref. (optional)","رقم الفاتورة (اختياري)"))}">
+  <td class="num">${money(x.s.per*(+x.l.price||0))}</td><td><div style="display:flex;gap:6px;flex-wrap:wrap;align-items:center"><label class="hint" title="${esc(tr("Quantity invoiced for this month – change it when the supplier charged part of the month (days on site ÷ days in month)","الكمية المفوترة لهذا الشهر – غيّرها عند احتساب جزء من الشهر"))}">${tr("Qty","الكمية")} <input class="en num" type="number" min="0" step="any" style="width:80px" data-rtq="${id}|${x.m}" value="${x.s.per}"></label><input class="en" style="width:150px" data-rtr="${id}|${x.m}" placeholder="${esc(tr("Invoice / DN ref. (optional)","رقم الفاتورة (اختياري)"))}"><input type="file" data-rtf="${id}|${x.m}" accept=".pdf,.jpg,.jpeg,.png,image/*" style="width:190px;font-size:12px" title="${esc(tr("Optional: the signed delivery note / invoice for this month","اختياري: سند التسليم / الفاتورة الموقعة لهذا الشهر"))}">
   <button class="b g sm" data-rtok="${id}|${x.m}">✔ ${tr("Confirm month","تأكيد الشهر")}</button>
   <input style="width:150px" data-rtw="${id}|${x.m}" placeholder="${esc(tr("Reason if not received","السبب إن لم يُستلم"))}"> <button class="b r sm" data-rtno="${id}|${x.m}">${tr("Not received","لم يُستلم")}</button></div></td></tr>`;}).join("")}</table></div>`;}
 function rtFind(id){const [no,i]=id.split("|");const p=(D.pos||[]).find(x=>x.no===no);return p&&p.lines[+i]?{p,l:p.lines[+i]}:null;}
@@ -5571,7 +5571,9 @@ function rtBind(){const who=()=>(typeof LOCAL!=="undefined"&&LOCAL.user)||"";
   x.l.rentStart=m;x.l.rentPer=per;persist();render(true);toast("✔ "+tr("Rental start saved","حُفظت بداية الإيجار"));});
  document.querySelectorAll("[data-rtok]").forEach(b=>b.onclick=()=>{const [no,i,m]=b.dataset.rtok.split("|"),x=rtFind(no+"|"+i);if(!x)return;const s=rtState(x.l);if(!s||!s.due.includes(m))return render(true);
   const qe=document.querySelector(`[data-rtq="${b.dataset.rtok}"]`),q=Math.round((qe?+qe.value:s.per)*100)/100;if(!(q>0))return toast("✖ "+tr("Enter the quantity for this month (above 0).","أدخل كمية الشهر (أكبر من صفر)."));
-  const r=(document.querySelector(`[data-rtr="${b.dataset.rtok}"]`).value||"").trim();x.l.rcv=[...(x.l.rcv||[]),{qty:q,ref:(r?r+" · ":"")+tr("Rental","إيجار")+" "+m,m,by:who(),date:today()}];persist();render(true);toast("✔ "+rtMon(m)+" "+tr("confirmed","تم التأكيد"));});
+  const r=(document.querySelector(`[data-rtr="${b.dataset.rtok}"]`).value||"").trim(),fe=document.querySelector(`[data-rtf="${b.dataset.rtok}"]`),f=fe&&fe.files&&fe.files[0];
+  const add=att=>{x.l.rcv=[...(x.l.rcv||[]),{qty:q,ref:(r?r+" · ":"")+tr("Rental","إيجار")+" "+m,m,by:who(),date:today(),...(att?{att}:{})}];persist();render(true);toast("✔ "+rtMon(m)+" "+tr("confirmed","تم التأكيد"));};
+  if(!f)return add(null);b.disabled=true;saveAtt(f,SG_RCV_DIR(m),x.p.no,"Rental "+m+(r?" - "+r.replace(/[\\/:*?"<>|]+/g,"-"):"")).then(add).catch(e=>{b.disabled=false;toast("✖ "+(e&&e.message||e));});});
  document.querySelectorAll("[data-rtno]").forEach(b=>b.onclick=()=>{const [no,i,m]=b.dataset.rtno.split("|"),x=rtFind(no+"|"+i);if(!x)return;const w=(document.querySelector(`[data-rtw="${b.dataset.rtno}"]`).value||"").trim();
   if(!w)return toast("✖ "+tr("Write why the month was not received.","اكتب سبب عدم الاستلام."));x.l.rtSkip=[...(x.l.rtSkip||[]),{m,reason:w,by:who(),date:today()}];persist();render(true);toast("✔ "+rtMon(m)+" — "+tr("not received","لم يُستلم"));});}
 {const V=VIEWS.po;VIEWS.po=()=>{let h=V();if(!rtMine())return h;const c=rtCard();if(!c)return h;const i=h.indexOf('<div class="card">');return i>-1?h.slice(0,i)+c+h.slice(i):c+h;};}
@@ -5585,6 +5587,45 @@ function rtBind(){const who=()=>(typeof LOCAL!=="undefined"&&LOCAL.user)||"";
  const first=due.find(x=>!x.noStart),m=$("#main"),b=document.createElement("div");b.id="rtBan";b.className="banner";b.style.cssText="cursor:pointer;background:#FFF7ED;border-color:#B45309;color:#7C2D12";
  b.innerHTML=`🔔 ${n?`<b>${n}</b> ${tr("rental month(s) to confirm","شهر إيجار بانتظار التأكيد")}${first?` – ${esc(first.p.sup.split(" ")[0])}: ${esc(rtShort(first.l.desc).slice(0,45))} · <b>${esc(rtMon(first.m))}</b>`:""}`:""}${n&&ns?" · ":""}${ns?`<b>${ns}</b> ${tr("rental(s) need a start month","إيجار يحتاج شهر بداية")}`:""} – ${tr("open","افتح")}`;
  b.onclick=()=>{go("po");setTimeout(()=>{const c=document.getElementById("rtCard");if(c)c.scrollIntoView({block:"start"});},50);};m.prepend(b);}catch(e){console.warn("rtBan",e);}};}
+
+/* ===================== Update 156: one "Signed copies" folder per section (Azzam, 3 Dec 2026) =====================
+   Every signed copy / scan uploaded in the Hub now goes to "<section>/Signed copies/<document type>/…" in MIDU Hub Data.
+   SG_MAP turns the old folders into the new ones: uploads (saveAtt, LOCAL/M365.uploadDoc) are redirected, and a stored link
+   with an old path is opened from the new place first and from the old place as fallback - links never break, before or after
+   the files are moved. Printed (unsigned) copies keep their own folders. PO receipts / service confirmations and rental months
+   can attach the signed delivery note (03 Procurement/Signed copies/Delivery notes & service receipts/<month>). */
+const SG_MAP=[
+ ["01 Warehouse & Assets/01 Signed GRN","01 Warehouse & Assets/Signed copies/GRN"],
+ ["01 Warehouse & Assets/02 Signed MDS","01 Warehouse & Assets/Signed copies/MDS"],
+ ["01 Warehouse & Assets/03 Signed MRS","01 Warehouse & Assets/Signed copies/MRS"],
+ ["01 Warehouse & Assets/Stock counts","01 Warehouse & Assets/Signed copies/Stock counts"],
+ ["02 Utilities/05 Signed back charges","02 Utilities/Signed copies/Back charges"],
+ ["02 Utilities/06 Signed debit notes","02 Utilities/Signed copies/Debit notes"],
+ ["02 Utilities/Delivery notes","02 Utilities/Signed copies/Delivery notes"],
+ ["02 Utilities/Supplier invoice checks","02 Utilities/Signed copies/Supplier invoice checks"],
+ ["03 Procurement/02 Quotations","03 Procurement/Signed copies/Quotations & CQS"],
+ ["03 Procurement/03 Signed PO","03 Procurement/Signed copies/PO"],
+ ["03 Procurement/04 Invoices","03 Procurement/Signed copies/Supplier invoices"],
+ ["03 Procurement/05 Petty cash","03 Procurement/Signed copies/Petty cash"],
+ ["05 HR/06 Attendance Requests","05 HR/Signed copies/Attendance requests"],
+ ["07 HSE/01 Daily manpower reports","07 HSE/Signed copies/Daily manpower"],
+ ["07 HSE/02 Incidents","07 HSE/Signed copies/Incidents"],
+ ["07 HSE/03 NCR","07 HSE/Signed copies/NCR"]];
+function sgFix(p){p=String(p==null?"":p);for(const [o,n] of SG_MAP){if(p===o||p.startsWith(o+"/"))return n+p.slice(o.length);}return p;}
+const SG_RCV_DIR=m=>"03 Procurement/Signed copies/Delivery notes & service receipts/"+String(m||today()).slice(0,7);
+{const S=saveAtt;saveAtt=function(file,folder,...r){return S.call(this,file,sgFix(folder),...r);};}
+if(typeof LOCAL!=="undefined"&&LOCAL.uploadDoc){const U=LOCAL.uploadDoc;LOCAL.uploadDoc=function(path,...r){return U.call(this,sgFix(path),...r);};}
+if(typeof M365!=="undefined"&&M365.uploadDoc){const U=M365.uploadDoc;M365.uploadDoc=function(path,...r){return U.call(this,sgFix(path),...r);};}
+if(typeof LOCAL!=="undefined"&&LOCAL.readDoc){const R=LOCAL.readDoc;LOCAL.readDoc=async function(p){const n=sgFix(p);if(n!==p){try{return await R.call(this,n);}catch(e){}}return R.call(this,p);};}
+/* PO receipts: optional signed delivery note on every confirmation, 📎 link under the confirmed line */
+{const R=poRcvDraw;poRcvDraw=function(){R.apply(this,arguments);const box=$("#rLines"),p=(D.pos||[]).find(x=>x.no===($("#rPo")||{}).value);if(!box||!p)return;const rows=box.querySelectorAll("tr");
+ p.lines.forEach((l,i)=>{const c=rows[i+1]&&rows[i+1].children[1];if(c)(l.rcv||[]).forEach((x,j)=>{if(x.att)c.insertAdjacentHTML("beforeend",`<div class="hint">📎 <a href="#" data-rcatt="${i}|${j}">${esc(x.att.name)}</a></div>`);});});
+ box.querySelectorAll("[data-rcatt]").forEach(a=>a.onclick=ev=>{ev.preventDefault();const [i,j]=a.dataset.rcatt.split("|").map(Number);openAtt(p.lines[i].rcv[j].att);});
+ box.querySelectorAll("[data-rok]").forEach(b=>{const i=+b.dataset.rok;b.insertAdjacentHTML("beforebegin",`<input type="file" data-rfile="${i}" accept=".pdf,.jpg,.jpeg,.png,image/*" style="width:190px;font-size:12px;display:block;margin:4px 0" title="${esc(tr("Optional: attach the signed delivery note","اختياري: أرفق سند التسليم الموقع"))}">`);
+  b.onclick=async()=>{const l=p.lines[i],q=+box.querySelector(`[data-rq="${i}"]`).value,ref=box.querySelector(`[data-rr="${i}"]`).value.trim(),fe=box.querySelector(`[data-rfile="${i}"]`),f=fe&&fe.files&&fe.files[0];
+   if(!(q>0))return msg("err",ERR.qty());if(!ref)return msg("err",tr("Enter the delivery note / reference.","أدخل رقم مذكرة التسليم / المرجع."));
+   b.disabled=true;let att=null;if(f){try{att=await saveAtt(f,SG_RCV_DIR(),p.no,"DN "+ref.replace(/[\\/:*?"<>|]+/g,"-"));}catch(e){b.disabled=false;return msg("err",tr("The file could not be saved: ","تعذر حفظ الملف: ")+esc(e&&e.message||e));}}
+   l.rcv=[...(l.rcv||[]),{qty:q,ref,by:(typeof LOCAL!=="undefined"&&LOCAL.user)||"",date:today(),...(att?{att}:{})}];persist();render();toast("✔");};});};}
 
 /* ===================== Update 117: Microsoft 365 connection TEST mode =====================
    Opens only with the link  https://midu-team.github.io/hub/?m365test  – nobody else is affected.
