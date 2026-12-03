@@ -5474,6 +5474,65 @@ VIEWS.dashHSE=()=>{const t=today(),m=t.slice(0,7),last=[...new Set((D.hman||[]).
  <div class="card"><h2>${tr("Manpower on","القوى العاملة في")} ${esc(last||"—")}</h2>${L.length?`<table class="t"><tr><th>${tr("Company","الشركة")}</th><th>${tr("Charged to","يُحمّل على")}</th><th>${tr("Workers","العمال")}</th><th>${tr("Staff","الموظفون")}</th><th>${tr("Man-hours","ساعات العمل")}</th></tr>${L.map(r=>`<tr><td class="en">${esc(r.company)}</td><td>${esc(r.group)}</td><td class="num">${int(r.workers)}</td><td class="num">${int(r.staff)}</td><td class="num">${int(hseMH(r))}</td></tr>`).join("")}</table>`:`<div class="empty">${tr("Enter the first day in Daily manpower.","أدخل أول يوم في القوى العاملة اليومية.")}</div>`}</div>
  <div class="card"><h2>${tr("Next in the HSE section (to be added)","القادم في قسم السلامة")}</h2><ul class="hint" style="margin:0"><li>Toolbox talks & HSE inductions (attendance)</li><li>Permits to work (hot work, height, excavation, confined space, lifting)</li><li>Site inspections & equipment checks (fire extinguishers, first-aid boxes, cranes / lifting gear)</li><li>Training & certificates with expiry alerts (operators, riggers, first aiders)</li><li>Observations (unsafe acts / conditions) and the monthly HSE statistics report for the main contractor (man-hours, LTIFR, TRIR)</li></ul></div>`;};
 BIND.dashHSE=()=>{document.querySelectorAll("[data-hgo]").forEach(e=>e.onclick=()=>go(e.dataset.hgo));};
+/* ===================== Update 153: register a PO issued by Procurement (Azzam, 3 Dec 2026) =====================
+   Procurement (Rawan) issues POs outside the Hub, with their own number and the PD / CEO signatures on paper.
+   This form on the PO screen records such a PO with that number, the PR it belongs to, its lines and prices, and the
+   signed PDF (saved as "03 Procurement/03 Signed PO/<PO No.> - <supplier>.pdf"), the same way the paper POs were imported
+   before (legacy:true = already signed, no Hub approval chain). The PR then shows "PO issued" and the PO appears under
+   "Receipts, service confirmation and close short", where its delivery note is confirmed. */
+let RPO_LINES=null,RPO_OPEN=false;
+const rpoWho=()=>(typeof LOCAL!=="undefined"&&LOCAL.user)||(typeof M365!=="undefined"&&M365.account&&M365.account.name)||"";
+function rpoPrs(){return (D.prs||[]).filter(p=>!["Draft","Deleted","Rejected"].includes(p.status)&&!(D.pos||[]).some(o=>o.pr===p.no)).sort((a,b)=>String(b.no).localeCompare(String(a.no)));}
+function rpoFromPr(no){const p=(D.prs||[]).find(x=>x.no===no);return p?(p.lines||[]).map(l=>({code:l.code||"",desc:l.desc||"",unit:l.unit||"",qty:+l.qty||0,price:+l.est||0,cls:l.cls||"OPEX"})):[];}
+function rpoSups(){return [...new Set([...(D.pos||[]).map(p=>p.sup),...(typeof SUPS!=="undefined"?SUPS:[])].filter(Boolean))].sort();}
+function rpoTotal(){const ex=(RPO_LINES||[]).reduce((a,l)=>a+(+l.qty||0)*(+l.price||0),0),nv=$("#rpNoVat")&&$("#rpNoVat").checked;return {ex,vat:nv?0:ex*0.15,inc:nv?ex:ex*1.15};}
+function rpoCard(){if(!RPO_LINES)RPO_LINES=[{code:"",desc:"",unit:"",qty:1,price:0,cls:"OPEX"}];const P=rpoPrs();
+ return `<div class="card"><details id="rpoBox" ${RPO_OPEN?"open":""}><summary style="cursor:pointer;font-weight:700;font-size:16px">📝 ${tr("Register a PO issued by Procurement (already signed)","تسجيل أمر شراء صادر من المشتريات (موقّع)")}</summary>
+ <p class="hint">${tr("For a PO that Procurement issued outside the Hub with its own number (Excel / paper PO signed by the PD and CEO). Pick its PR, check the prices against the signed PO, attach the signed PDF and save. The PR then shows “PO issued” and the PO appears below under Receipts, where you confirm the delivery note.","لأمر شراء أصدرته المشتريات خارج المنصة برقمه الخاص (موقّع من مدير المشروع والرئيس التنفيذي). اختر طلب الشراء، راجع الأسعار، أرفق النسخة الموقعة واحفظ.")}</p>
+ <div class="fg">${fld("rpNo",tr("PO No. (as on the signed PO)","رقم أمر الشراء (كما في الأمر الموقع)"),{req:true,ph:"MIDU-PO-260595",upper:true})}${fld("rpDate",tr("PO date","تاريخ الأمر"),{type:"date",val:today(),req:true})}
+ ${sel("rpPr",tr("PR","طلب الشراء"),[["",tr("— no PR —","— بدون طلب شراء —")],...P.map(p=>[p.no,p.no+" — "+(p.cc||"")+" — "+String((p.lines||[])[0]&&(p.lines[0].desc)||"").slice(0,60)])],{w:"w2"})}
+ ${fld("rpSup",tr("Supplier","المورد"),{req:true,w:"w2",list:"rpSupL"})}<datalist id="rpSupL">${rpoSups().map(s=>`<option value="${esc(s)}">`).join("")}</datalist>
+ ${sel("rpCc",tr("Cost center","مركز التكلفة"),CC,{req:true,val:"ASP-CONST"})}${fld("rpBy",tr("Issued by (Procurement)","أصدره (المشتريات)"),{val:"Rawan Alharbi"})}
+ ${fld("rpPd",tr("Approved by (Project Director)","اعتمده (مدير المشروع)"),{val:"Najed Fakhreddine"})}${fld("rpCeo",tr("Approved by (CEO)","اعتمده (الرئيس التنفيذي)"),{val:"Marwan Telmesani"})}
+ ${fld("rpPay",tr("Payment terms","شروط الدفع"),{w:"w2",ph:"Advance monthly payments (first month upfront)"})}${fld("rpQref",tr("Supplier quotation ref.","مرجع عرض المورد"))}${fld("rpDel",tr("Delivery place","مكان التسليم"),{val:"ASP, Jeddah (The Automotive Supplier Park)"})}</div>
+ <h3 style="margin:14px 0 6px">${tr("Lines (prices excl. VAT, as on the signed PO)","البنود (الأسعار بدون ضريبة كما في الأمر الموقع)")}</h3><div id="rpLines" style="overflow-x:auto"></div>
+ <div style="margin:8px 0"><button class="b l sm" id="rpAdd">＋ ${tr("Add line","إضافة بند")}</button> <label style="margin-inline-start:14px"><input type="checkbox" id="rpNoVat"> ${tr("No VAT on this PO","بدون ضريبة")}</label> <b id="rpTot" style="margin-inline-start:14px"></b></div>
+ <div class="fg">${fld("rpRem",tr("Remarks","ملاحظات"),{w:"w2"})}${attBox("rpFile",tr("Signed PO (PDF or photo)","أمر الشراء الموقع (PDF أو صورة)"),tr("Saved in MIDU Hub Data › 03 Procurement › 03 Signed PO","يُحفظ في MIDU Hub Data › 03 Procurement › 03 Signed PO"))}</div>
+ <button class="b g" id="rpSave">💾 ${tr("Register PO","تسجيل أمر الشراء")}</button></details></div>`;}
+function rpoDraw(){const box=$("#rpLines");if(!box)return;
+ box.innerHTML=`<table class="t"><tr><th>#</th><th>${tr("Description","الوصف")}</th><th>${tr("Unit","الوحدة")}</th><th class="num">${tr("Qty","الكمية")}</th><th class="num">${tr("Unit price","سعر الوحدة")}</th><th>${tr("Class","التصنيف")}</th><th class="num">${tr("Total","الإجمالي")}</th><th></th></tr>${RPO_LINES.map((l,i)=>`<tr><td>${i+1}</td>
+ <td><input class="en" style="min-width:260px;width:100%" data-rl="${i}|desc" value="${esc(l.desc)}"></td><td><input class="en" style="width:90px" data-rl="${i}|unit" value="${esc(l.unit)}"></td>
+ <td><input class="en num" type="number" min="0" step="any" style="width:80px" data-rl="${i}|qty" value="${l.qty}"></td><td><input class="en num" type="number" min="0" step="any" style="width:110px" data-rl="${i}|price" value="${l.price}"></td>
+ <td><select data-rl="${i}|cls">${["OPEX","CAPEX"].map(c=>`<option ${c===l.cls?"selected":""}>${c}</option>`).join("")}</select></td><td class="num" data-rlt="${i}">${money((+l.qty||0)*(+l.price||0))}</td>
+ <td>${RPO_LINES.length>1?`<button class="b r sm" data-rldel="${i}">✕</button>`:""}</td></tr>`).join("")}</table>`;
+ const tot=()=>{const t=rpoTotal();$("#rpTot").textContent=`${tr("Total","الإجمالي")}: ${money(t.ex)} + ${tr("VAT","ضريبة")} ${money(t.vat)} = ${money(t.inc)} SAR`;};
+ box.querySelectorAll("[data-rl]").forEach(e=>e.oninput=e.onchange=()=>{const [i,k]=e.dataset.rl.split("|");RPO_LINES[+i][k]=k==="qty"||k==="price"?+e.value:e.value;const c=box.querySelector(`[data-rlt="${i}"]`);if(c)c.textContent=money((+RPO_LINES[i].qty||0)*(+RPO_LINES[i].price||0));tot();});
+ box.querySelectorAll("[data-rldel]").forEach(b=>b.onclick=()=>{RPO_LINES.splice(+b.dataset.rldel,1);rpoDraw();});tot();}
+{const V=VIEWS.po;VIEWS.po=()=>{let h=V();const k=`<div class="card"><h2>${tr("Receipts, service confirmation and close short","الاستلام وتأكيد الخدمات والإغلاق بنقص")}</h2>`,i=h.indexOf(k);return i>-1?h.slice(0,i)+rpoCard()+h.slice(i):h+rpoCard();};}
+{const B=BIND.po;BIND.po=()=>{B&&B();const box=$("#rpoBox");if(!box)return;box.ontoggle=()=>{RPO_OPEN=box.open;};rpoDraw();
+ $("#rpNoVat").onchange=()=>rpoDraw();$("#rpAdd").onclick=()=>{RPO_LINES.push({code:"",desc:"",unit:"",qty:1,price:0,cls:"OPEX"});rpoDraw();};
+ $("#rpPr").onchange=()=>{const v=$("#rpPr").value,p=(D.prs||[]).find(x=>x.no===v);if(p){RPO_LINES=rpoFromPr(v);if(!RPO_LINES.length)RPO_LINES=[{code:"",desc:"",unit:"",qty:1,price:0,cls:"OPEX"}];if(p.cc&&CC.includes(p.cc))$("#rpCc").value=p.cc;}rpoDraw();};
+ $("#rpSave").onclick=async()=>{const b=$("#rpSave");if(b.disabled)return;
+  if(typeof LOCAL!=="undefined"&&LOCAL.connected&&LOCAL.readOnly)return toast("👁 "+tr("View only — changes are not saved.","عرض فقط — لا يتم حفظ التغييرات."));
+  const no=$("#rpNo").value.trim().toUpperCase().replace(/\s+/g,""),sup=$("#rpSup").value.trim(),cc=$("#rpCc").value,date=$("#rpDate").value,f=$("#rpFile").files[0];
+  const L=RPO_LINES.filter(l=>String(l.desc||"").trim()).map(l=>({code:l.code||"",desc:String(l.desc).trim(),qty:+l.qty||0,price:+l.price||0,cls:l.cls||"OPEX",unit:String(l.unit||"").trim()}));
+  const err=t=>msg("err",esc(t));
+  if(!/^MIDU-PO-\d{6}$/.test(no))return err(tr("Enter the PO number exactly as on the signed PO, e.g. MIDU-PO-260595.","أدخل رقم أمر الشراء كما في الأمر الموقع، مثل MIDU-PO-260595."));
+  if((D.pos||[]).some(p=>String(p.no).toUpperCase()===no))return err(tr("This PO number is already in the Hub.","رقم أمر الشراء هذا مسجل مسبقاً."));
+  if(!date)return err(tr("Enter the PO date.","أدخل تاريخ الأمر."));if(!sup)return err(tr("Enter the supplier.","أدخل المورد."));
+  if(!L.length)return err(tr("Add at least one line with a description.","أضف بنداً واحداً على الأقل."));
+  if(L.some(l=>!(l.qty>0)))return err(tr("Every line needs a quantity above 0.","كل بند يحتاج كمية أكبر من صفر."));
+  if(!f)return err(tr("Attach the signed PO.","أرفق أمر الشراء الموقع."));
+  b.disabled=true;b.textContent="⟳ "+tr("Saving…","جارٍ الحفظ…");
+  try{const att=await saveAtt(f,"03 Procurement/03 Signed PO",no,sup.replace(/[\\/:*?"<>|]+/g," ").trim());const pr=$("#rpPr").value;
+   const rec={no,kind:"PO",date,pr,cqs:"",sup,cc,lines:L,issuedBy:$("#rpBy").value.trim(),sig:{fm:"N/A (paper PO)",pd:$("#rpPd").value.trim(),ceo:$("#rpCeo").value.trim()},
+    signedPdf:att&&att.path,att,legacy:true,imported:"Registered from Procurement – "+today(),regBy:rpoWho(),remarks:$("#rpRem").value.trim(),qref:$("#rpQref").value.trim()||"-",
+    pay:$("#rpPay").value.trim(),del:$("#rpDel").value.trim(),...($("#rpNoVat").checked?{noVat:true}:{})};
+   D.pos.push(rec);persist();RPO_LINES=null;RPO_OPEN=false;render();
+   const rp=$("#rPo");if(rp&&[...rp.options].some(o=>o.value===no)){rp.value=no;rp.onchange&&rp.onchange();}
+   toast("✔ "+no+" "+tr("registered","سُجّل")+(pr?" · "+pr+" → "+tr("PO issued","صدر أمر الشراء"):""));
+  }catch(e){console.error(e);b.disabled=false;b.textContent="💾 "+tr("Register PO","تسجيل أمر الشراء");msg("err",tr("The signed PO could not be saved: ","تعذر حفظ أمر الشراء الموقع: ")+esc(e&&e.message||e));}};};}
+
 /* ===================== Update 117: Microsoft 365 connection TEST mode =====================
    Opens only with the link  https://midu-team.github.io/hub/?m365test  – nobody else is affected.
    It signs in with the app registration from IT, shows which permissions were granted and whether the
