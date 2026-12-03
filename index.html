@@ -5947,6 +5947,11 @@ const cqsAmt=c=>{const Q=(c&&c.quotes)||[],q=Q.find(x=>x.sup===c.sel);if(q)retur
 /* CQS print: PD name from the project; CEO row when the comparison needs the CEO */
 {const F=cqsDoc;cqsDoc=c=>{let h=F(c);try{const pd=apWho("cqs",c,"PD");if(pd)h=h.replace(">Najed Fakhreddine<",">"+esc(pd)+"<");
  if(c.ap!==undefined&&apChain("cqs",c).includes("CEO")){const i=h.indexOf('<table style="width:auto;margin:14px 0 0 5%');const t=`<table style="width:60%;border-collapse:collapse;margin:8px 0 0 5%"><tr>${ppTh("CEO (above "+money(CEO_LIMIT)+" SAR)","","100%")}</tr><tr>${ppC(esc(apWho("cqs",c,"CEO")))}</tr><tr>${ppC(apCell("cqs",c,"CEO"))}</tr><tr style="height:40px">${ppC(apSigCell("cqs",c,"CEO"))}</tr></table>`;h=i>-1?h.slice(0,i)+t+h.slice(i):h+t;}}catch(e){console.warn(e);}return h;};}
+/* ===================== Update 172: storekeepers see only their own work (Azzam, 3 Dec 2026) =====================
+   Removed from the storekeeper role (Mazhar, Jashim, Ammar): Asset register, New asset, Print asset labels, Stock count,
+   Monthly inventory, Yearly stock-take, Inventory report. They keep: Home, Warehouse dashboard, GRN, MDS, MRS, Warehouse approvals,
+   Stock on hand, Item history, Damaged & write-off, Return to supplier, Blank forms, Search. Store in-charge / assets / logistics unchanged. */
+if(typeof M365_ROLES!=="undefined"&&Array.isArray(M365_ROLES.storekeeper)){const OFF=["assetReg","asset","labels","count","inv","stk","invRep"];M365_ROLES.storekeeper=M365_ROLES.storekeeper.filter(v=>!OFF.includes(v));}
 </script>
 </body>
 </html>
