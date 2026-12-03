@@ -5799,6 +5799,20 @@ function utRow(x){const id=`${esc(x.p.no)}|0|${x.m}`,vr=vatR(x.p),diff=x.inv?r2(
   if(row.children[2])row.children[2].innerHTML=`SAR ${money(val)}<div class="hint">${tr("PO limit","حد الأمر")}</div>`;if(row.children[3])row.children[3].innerHTML=`SAR ${money(used)}<div class="hint">${val?Math.round(used/val*100):0}% · ${tr("left","المتبقي")} ${money(r2(val-used))}</div>`;
   const svc=row.children[4+1];if(svc&&svc.querySelector("[data-rok]"))svc.innerHTML=`<span class="hint">${tr("Confirm each month in “Monthly rentals & utilities to confirm” above.","أكّد كل شهر في البطاقة أعلاه.")}</span>`;});};}
 
+/* ===================== Update 163: supplier and price by date for labour drinking water (Azzam, 3 Dec 2026) =====================
+   The supplier cost per month (utxLines: CAPEX & OPEX, PO limit use, "Monthly rentals & utilities to confirm") used one supplier and
+   price for the whole month (YAZAN 0.06 SAR/L). As per the supplier invoices: readings up to 18 Oct 2026 = TEKLAY at 0.06 SAR/L;
+   from 19 Oct 2026 = YAZAN at 0.065 SAR/L (PO MIDU-PO-260554 and invoice INV-000112: SAR 65 per 1,000 L). Each reading is priced by its
+   own date. Add a period here when a supplier or price changes. (The internal "Real cost" screen keeps its own monthly rates.) */
+const UT_SUP_PERIODS={"Drinking water (labour)":[{to:"2026-10-18",sup:"TEKLAY",rate:0.06},{from:"2026-10-19",sup:"YAZAN",rate:0.065}]};
+{const U=utxLines;utxLines=function(){const L=U.apply(this,arguments),LM=new Set(L.map(x=>x.m)),byM={};L.forEach(x=>{(byM[x.m]=byM[x.m]||{})[x.sup]=x;});
+ Object.entries(UT_SUP_PERIODS).forEach(([type,P])=>{const base=rcRate(type,""),R=(D.ut||[]).filter(u=>u.type===type&&+u.qty);
+  [...new Set(R.map(u=>String(u.date).slice(0,7)))].filter(m=>LM.has(m)).forEach(m=>{const rows=R.filter(u=>String(u.date).startsWith(m)),q=rows.reduce((a,u)=>a+(+u.qty||0),0),M=byM[m]=byM[m]||{};
+   const o=M[base.sup];if(o)o.amt=r2(o.amt-q*base.rate);
+   rows.forEach(u=>{const d=String(u.date).slice(0,10),pr=P.find(p=>(!p.from||d>=p.from)&&(!p.to||d<=p.to)),sup=pr?pr.sup:base.sup,rate=pr?pr.rate:base.rate;
+    let t=M[sup];if(!t){t=M[sup]={m,sup,cc:UTX_CC(),amt:0,rec:0,desc:sup+" – utilities consumption "+monthName(m)+" ("+type+")"};L.push(t);}t.amt=r2(t.amt+(+u.qty||0)*rate);});});});
+ return L.filter(x=>Math.abs(+x.amt||0)>0.004||(+x.rec||0)!==0);};}
+
 /* ===================== Update 117: Microsoft 365 connection TEST mode =====================
    Opens only with the link  https://midu-team.github.io/hub/?m365test  – nobody else is affected.
    It signs in with the app registration from IT, shows which permissions were granted and whether the
