@@ -5627,6 +5627,29 @@ if(typeof LOCAL!=="undefined"&&LOCAL.readDoc){const R=LOCAL.readDoc;LOCAL.readDo
    b.disabled=true;let att=null;if(f){try{att=await saveAtt(f,SG_RCV_DIR(),p.no,"DN "+ref.replace(/[\\/:*?"<>|]+/g,"-"));}catch(e){b.disabled=false;return msg("err",tr("The file could not be saved: ","تعذر حفظ الملف: ")+esc(e&&e.message||e));}}
    l.rcv=[...(l.rcv||[]),{qty:q,ref,by:(typeof LOCAL!=="undefined"&&LOCAL.user)||"",date:today(),...(att?{att}:{})}];persist();render();toast("✔");};});};}
 
+/* ===================== Update 157: Receipts table – change a rental's start, undo a confirmation (Azzam, 3 Dec 2026) =====================
+   "✎ Change start" next to "Monthly rental from …" edits the start month / units per month of a monthly rental line.
+   "↶ Undo" next to every confirmation ("Confirmed …") and every "Not received" month removes it after a second click;
+   the removed entry is kept in l.rcvUndone / l.rtSkipUndone with who and when, so the history stays visible to Finance. */
+{const R=poRcvDraw;poRcvDraw=function(){R.apply(this,arguments);const box=$("#rLines"),p=(D.pos||[]).find(x=>x.no===($("#rPo")||{}).value);if(!box||!p||!rtMine())return;
+ const rows=box.querySelectorAll("tr"),who=()=>(typeof LOCAL!=="undefined"&&LOCAL.user)||"",conf=tr("Confirmed","مؤكد"),nr=tr("Not received","لم يُستلم");
+ const undoBtn=(k,v)=>` <a href="#" class="ud" data-${k}="${v}" style="color:#B91C1C;white-space:nowrap">↶ ${tr("Undo","تراجع")}</a>`;
+ p.lines.forEach((l,i)=>{const c=rows[i+1]&&rows[i+1].children[1];if(!c)return;const hs=[...c.querySelectorAll(":scope > div.hint")];
+  hs.filter(h=>h.textContent.trim().startsWith(conf)).forEach((h,j)=>{if(l.rcv&&l.rcv[j])h.insertAdjacentHTML("beforeend",undoBtn("rcvundo",i+"|"+j));});
+  hs.filter(h=>h.textContent.trim().startsWith(nr)).forEach((h,j)=>{if(l.rtSkip&&l.rtSkip[j])h.insertAdjacentHTML("beforeend",undoBtn("skipundo",i+"|"+j));});
+  if(RT_UNIT(l.unit)&&(+l.qty||0)>1&&l.rentStart){const h=hs.find(x=>x.textContent.includes(tr("Monthly rental from","إيجار شهري من")));
+   if(h)h.insertAdjacentHTML("beforeend",` · <a href="#" data-rtedit="${i}" style="white-space:nowrap">✎ ${tr("Change start","تغيير البداية")}</a><span data-rteditbox="${i}" style="display:none"> <input type="month" data-rtem="${i}" value="${esc(l.rentStart)}"> ${tr("units / month","وحدات / شهر")} <input type="number" min="1" step="1" style="width:70px" data-rtep="${i}" value="${+l.rentPer||1}"> <button class="b g sm" data-rtesave="${i}">${tr("Save","حفظ")}</button> <button class="b l sm" data-rtecx="${i}">${tr("Cancel","إلغاء")}</button></span>`);}});
+ const two=(a,fn)=>{if(!a._armed){a._armed=1;a.dataset.t=a.textContent;a.textContent="↶ "+tr("Click again to undo","انقر مرة أخرى للتراجع");a.style.fontWeight="700";setTimeout(()=>{if(a.isConnected){a._armed=0;a.textContent=a.dataset.t;a.style.fontWeight="";}},4000);return;}fn();};
+ box.querySelectorAll("[data-rcvundo]").forEach(a=>a.onclick=ev=>{ev.preventDefault();two(a,()=>{const [i,j]=a.dataset.rcvundo.split("|").map(Number),l=p.lines[i],x=l.rcv[j];if(!x)return;
+  l.rcv=l.rcv.filter((_,k)=>k!==j);l.rcvUndone=[...(l.rcvUndone||[]),{...x,undoneBy:who(),undoneOn:today()}];persist();render();toast("↶ "+tr("Confirmation removed","أُزيل التأكيد")+" ("+x.qty+" · "+(x.ref||"")+")");});});
+ box.querySelectorAll("[data-skipundo]").forEach(a=>a.onclick=ev=>{ev.preventDefault();two(a,()=>{const [i,j]=a.dataset.skipundo.split("|").map(Number),l=p.lines[i],x=l.rtSkip[j];if(!x)return;
+  l.rtSkip=l.rtSkip.filter((_,k)=>k!==j);l.rtSkipUndone=[...(l.rtSkipUndone||[]),{...x,undoneBy:who(),undoneOn:today()}];persist();render();toast("↶ "+rtMon(x.m)+" "+tr("is open again","مفتوح مرة أخرى"));});});
+ box.querySelectorAll("[data-rtedit]").forEach(a=>a.onclick=ev=>{ev.preventDefault();a.style.display="none";box.querySelector(`[data-rteditbox="${a.dataset.rtedit}"]`).style.display="";});
+ box.querySelectorAll("[data-rtecx]").forEach(b=>b.onclick=()=>poRcvDraw());
+ box.querySelectorAll("[data-rtesave]").forEach(b=>b.onclick=()=>{const i=+b.dataset.rtesave,l=p.lines[i],m=box.querySelector(`[data-rtem="${i}"]`).value,per=Math.floor(+box.querySelector(`[data-rtep="${i}"]`).value||0);
+  if(!/^\d{4}-\d{2}$/.test(m))return toast("✖ "+tr("Choose the start month.","اختر شهر البداية."));if(!(per>=1)||per>(+l.qty||0))return toast("✖ "+tr("Units per month must be between 1 and the ordered quantity.","عدد الوحدات الشهرية غير صحيح."));
+  l.rentHist=[...(l.rentHist||[]),{from:l.rentStart,per:l.rentPer,by:who(),on:today()}];l.rentStart=m;l.rentPer=per;persist();render();toast("✔ "+tr("Rental start changed to","تغيّرت بداية الإيجار إلى")+" "+rtMon(m));});};}
+
 /* ===================== Update 117: Microsoft 365 connection TEST mode =====================
    Opens only with the link  https://midu-team.github.io/hub/?m365test  – nobody else is affected.
    It signs in with the app registration from IT, shows which permissions were granted and whether the
