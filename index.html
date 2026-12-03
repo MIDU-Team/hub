@@ -5817,6 +5817,32 @@ const UT_READ_FROM={"MIDU-PO-260534":"2026-10","MIDU-PO-260554":"2026-10"};
     let t=M[sup];if(!t){t=M[sup]={m,sup,cc:UTX_CC(),amt:0,rec:0,desc:sup+" – utilities consumption "+monthName(m)+" ("+type+")"};L.push(t);}t.amt=r2(t.amt+(+u.qty||0)*rate);});});});
  return L.filter(x=>Math.abs(+x.amt||0)>0.004||(+x.rec||0)!==0);};}
 
+/* ===================== Update 166: rentals in CAPEX & OPEX month by month from the Rental timesheet (Azzam, 3 Dec 2026) =====================
+   1. Byrne generators (GR_PO): months after the last month written in GR_DEF / grent (Aug–Nov 2026) up to the current month come from
+      the Rental timesheet – or from the confirmed (invoiced) amount once the month is confirmed on the PO – with the per-generator detail.
+      grAll() feeds CAPEX & OPEX, real cost and the generator back charge, so all three follow.
+   2. Other POs with monthly rental lines (e.g. MIDU-PO-260595, 50 kVA Laydown): instead of the whole PO in the PO month, each rental
+      month from its start up to the current month (confirmed amount, else timesheet, else the monthly rate), and the one-off lines
+      (TUV, mobilization, demobilization …) in the month they were confirmed. Future months are not counted until they start. */
+const gtMonthAmt=(p,i,m)=>{const l=p.lines[i]||{},cf=(l.rcv||[]).find(r=>r.m===m);if(cf)return {amt:r2(cf.amt!=null?+cf.amt:(+cf.qty||0)*(+l.price||0)),src:"confirmed"};
+ if(typeof gtUnits==="function"&&gtUnits(p.no).some(u=>u.line===i)){const t=gtLineTotals(p,m)[i];return {amt:t?t.amt:0,src:"timesheet",t};}return {amt:r2((+l.rentPer||1)*(+l.price||0)),src:"rate"};};
+{const G=grAll;grAll=function(){const L=G.apply(this,arguments),p=(D.pos||[]).find(x=>x.no===GR_PO),cur=today().slice(0,7);if(!p||!L.length)return L;
+ const have=new Set(L.map(r=>r.m)),names=["350–400 kVA","250 kVA"];
+ for(let m=rtAdd(L[L.length-1].m,1);m<=cur;m=rtAdd(m,1)){if(have.has(m))continue;
+  const lines=p.lines.map((l,i)=>({l,i})).filter(({l})=>RT_UNIT(l.unit)).map(({l,i})=>{const a=gtMonthAmt(p,i,m),t=a.t;return {kva:names[i]||rtShort(l.desc),qty:+l.price?r2(a.amt/l.price*100000)/100000:0,rate:+l.price||0,amt:a.amt,src:a.src};}).filter(x=>x.amt>0);
+  if(!lines.length)continue;
+  const units=(typeof gtUnits==="function"?gtUnits(p.no):[]).map(u=>{const l=p.lines[u.line]||{},c=gtCalc(u,m,l.price);return {mg:u.midu||"",plant:u.plant,cap:u.cap||"",loc:u.loc||"",rate:+l.price||0,days:c.ch,q:r2(c.ch/c.n*100000)/100000,amt:c.amt};}).filter(u=>u.days>0);
+  const r={m,billed:m,markup:0.1,basis:lines.every(x=>x.src==="confirmed")?"Confirmed on the PO (invoice)":"Rental timesheet (Hub)",lines,units,auto:true};
+  const ls=grLines(r);L.push(Object.assign({},r,{ls,cost:ls.reduce((a,x)=>a+x.amt,0)}));}
+ return L.sort((a,b)=>a.m.localeCompare(b.m));};}
+{const C=cxLines;cxLines=function(){const out=C(),cur=today().slice(0,7);
+ const RP=(D.pos||[]).filter(p=>p.kind==="PO"&&p.no!==GR_PO&&!p.cancelled&&!p.rej&&!poUtil(p)&&(p.lines||[]).some(l=>RT_UNIT(l.unit)&&(+l.qty||0)>1)),ids=new Set(RP.map(p=>p.no));
+ const keep=out.filter(x=>!(x.src==="po"&&ids.has(x.order)));
+ RP.forEach(p=>p.lines.forEach((l,i)=>{if(RT_UNIT(l.unit)&&(+l.qty||0)>1){if(!l.rentStart)return;const per=+l.rentPer||1,n=Math.max(1,Math.floor((+l.qty||0)/per));
+   for(let k=0;k<n;k++){const m=rtAdd(l.rentStart,k);if(m>cur)break;const a=gtMonthAmt(p,i,m);if(a.amt>0)keep.push({order:p.no,cc:p.cc,desc:rtShort(l.desc)+" – "+monthName(m)+" ("+(a.src==="confirmed"?tr("confirmed","مؤكد"):a.src==="timesheet"?tr("rental timesheet","سجل الإيجار"):tr("monthly rate","السعر الشهري"))+")",cls:l.cls||"OPEX",amt:a.amt,m,src:"po"});}}
+  else (l.rcv||[]).forEach(r=>{const m=r.m||String(r.date||"").slice(0,7),amt=r.amt!=null?+r.amt:(+r.qty||0)*(+l.price||0);if(amt)keep.push({order:p.no,cc:p.cc,desc:l.desc+" ("+tr("confirmed","مؤكد")+" "+String(r.ref||"").split(" · ")[0]+")",cls:l.cls||"OPEX",amt:r2(amt),m,src:"po"});});}));
+ return keep;};}
+
 /* ===================== Update 117: Microsoft 365 connection TEST mode =====================
    Opens only with the link  https://midu-team.github.io/hub/?m365test  – nobody else is affected.
    It signs in with the app registration from IT, shows which permissions were granted and whether the
