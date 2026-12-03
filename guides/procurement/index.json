@@ -161,22 +161,22 @@
                               {
                                   "f":  "26.jpg",
                                   "title":  "Register every invoice the company receives",
-                                  "note":  "One place for every invoice. With a PO, the PO must be fully approved and the invoices can never exceed the PO value. Without a PO, the invoice goes straight to the project cost of its cost center and month. A rent invoice can be linked to its vehicle or property, replacing that month\u0027s automatic rent."
+                                  "note":  "Menu › Supplier invoices – the ONE place for every invoice. With a PO, the PO must be fully approved and the invoices can never exceed the PO value; the invoice then appears in Payments and its voucher signatures start. Without a PO, the invoice goes straight to the project cost of its cost center and month. A rent invoice can be linked to its vehicle or property, replacing that month\u0027s automatic rent."
                               },
                               {
                                   "f":  "27.jpg",
-                                  "title":  "PO, receipt and invoice must agree",
-                                  "note":  "In this example 10 helmets were returned without replacement, so the payable is 8,750 instead of 9,140 – the Hub reduced it by itself."
+                                  "title":  "Payments: where each invoice stands",
+                                  "note":  "Menu › Payments. One line per invoice with its Stage: PO not fully approved, Waiting for full receipt, Invoices exceed the PO, Voucher signing (who is next), Ready to pay, Paid. Click Ready to pay to see only what can be paid today. In this example 10 helmets were returned without replacement, so the payable was reduced by itself."
                               },
                               {
                                   "f":  "28.jpg",
-                                  "title":  "Start the voucher signatures",
-                                  "note":  "My signatures lists the documents prepared but not yet sent for signature. Payment is impossible until the voucher is fully signed."
+                                  "title":  "The voucher signs itself through the route",
+                                  "note":  "The payment voucher starts by itself when the invoice is saved: Finance signs first, then the Finance Manager, the Project Director of the invoice\u0027s project (Project approvers), and the CEO only above 50,000 SAR excl. VAT. Each signer gets an e-mail. Older invoices without a voucher have a Start signatures button. Payment is impossible until the voucher is fully signed."
                               },
                               {
                                   "f":  "29.jpg",
                                   "title":  "Record how it was paid",
-                                  "note":  "Only the Finance role can record a payment, and only after the voucher is signed and, for a PO, after the goods are fully received."
+                                  "note":  "From Payments, filter Ready to pay and click Mark paid. Only the Finance role can record a payment, and only after the voucher is signed and, for a PO, after the goods are fully received. Choose bank transfer, cash or cheque and type the reference."
                               },
                               {
                                   "f":  "30.jpg",
@@ -191,7 +191,7 @@
                               {
                                   "f":  "32.jpg",
                                   "title":  "A small purchase up to 10,000 SAR",
-                                  "note":  "Bandar uses this for small cash buys from the market, up to SAR 10,000 incl. VAT per voucher. Every voucher is charged to its cost center at once. Above the limit a PR with quotations and a PO is needed."
+                                  "note":  "Bandar uses this for small cash buys from the market, up to SAR 10,000 incl. VAT per voucher. Every voucher is charged to its cost center at once. Finance approves petty cash vouchers in Petty cash custody. Above the limit a PR with quotations and a PO is needed."
                               },
                               {
                                   "f":  "33.jpg",
@@ -443,22 +443,22 @@
                               {
                                   "f":  "26.jpg",
                                   "title":  "سجّل كل فاتورة تستلمها الشركة",
-                                  "note":  "مكان واحد لكل الفواتير. مع أمر شراء يجب أن يكون معتمداً بالكامل ولا تتجاوز الفواتير قيمته. بدون أمر شراء تذهب الفاتورة مباشرة لتكلفة مركز التكلفة والشهر. فاتورة الإيجار يمكن ربطها بالمركبة أو العقار فتحل محل الإيجار التلقائي لذلك الشهر."
+                                  "note":  "القائمة › فواتير الموردين – المكان الوحيد لكل فاتورة. مع أمر شراء يجب أن يكون معتمداً بالكامل ولا تتجاوز الفواتير قيمته أبداً؛ ثم تظهر الفاتورة في المدفوعات ويبدأ توقيع سند الصرف. بدون أمر شراء تذهب الفاتورة مباشرة لتكلفة المشروع حسب مركز التكلفة والشهر. فاتورة الإيجار يمكن ربطها بالمركبة أو العقار."
                               },
                               {
                                   "f":  "27.jpg",
-                                  "title":  "أمر الشراء والاستلام والفاتورة يجب أن تتطابق",
-                                  "note":  "في هذا المثال أُرجعت 10 خوذ بدون بديل، فأصبح المستحق 8,750 بدل 9,140 – خفّضته المنصة تلقائياً."
+                                  "title":  "المدفوعات: أين وصلت كل فاتورة",
+                                  "note":  "القائمة › المدفوعات. سطر لكل فاتورة مع مرحلتها: أمر الشراء غير معتمد، بانتظار اكتمال الاستلام، الفواتير تتجاوز أمر الشراء، توقيع سند الصرف (من التالي)، جاهز للسداد، مدفوع. اضغط جاهز للسداد لترى فقط ما يمكن سداده اليوم."
                               },
                               {
                                   "f":  "28.jpg",
-                                  "title":  "ابدأ تواقيع سند الصرف",
-                                  "note":  "«توقيعاتي» تعرض المستندات المُعدة التي لم تُرسل للتوقيع. لا يمكن السداد حتى يُوقّع السند بالكامل."
+                                  "title":  "سند الصرف يمر بمسار التوقيع تلقائياً",
+                                  "note":  "يبدأ سند الصرف تلقائياً عند حفظ الفاتورة: توقّع المالية أولاً، ثم المدير المالي، ثم مدير مشروع الفاتورة (معتمدو المشاريع)، والرئيس التنفيذي فقط فوق 50,000 ريال قبل الضريبة. يصل بريد لكل موقّع. الفواتير القديمة بدون سند فيها زر بدء التوقيع. لا يمكن السداد قبل اكتمال التوقيع."
                               },
                               {
                                   "f":  "29.jpg",
                                   "title":  "سجّل طريقة السداد",
-                                  "note":  "فقط دور المالية يسجل السداد، وبعد توقيع السند، ولأمر الشراء بعد اكتمال الاستلام."
+                                  "note":  "من المدفوعات اختر جاهز للسداد واضغط تسجيل السداد. فقط دور المالية يسجل السداد، وبعد اكتمال توقيع سند الصرف، ولأمر الشراء بعد اكتمال الاستلام. اختر تحويل بنكي أو نقداً أو شيك واكتب المرجع."
                               },
                               {
                                   "f":  "30.jpg",
@@ -473,7 +473,7 @@
                               {
                                   "f":  "32.jpg",
                                   "title":  "شراء صغير حتى 10,000 ريال",
-                                  "note":  "يستخدمها بندر للمشتريات النقدية الصغيرة من السوق، حتى 10,000 ريال مع الضريبة لكل سند. كل سند يُحمّل على مركز تكلفته فوراً. فوق الحد يلزم طلب شراء بعروض أسعار وأمر شراء."
+                                  "note":  "يستخدمها بندر للمشتريات النقدية الصغيرة من السوق حتى 10,000 ريال مع الضريبة لكل سند. كل سند يُحمّل على مركز تكلفته فوراً. تعتمد المالية سندات النثرية في شاشة عهدة النثرية. فوق الحد يلزم طلب شراء بعروض وأمر شراء."
                               },
                               {
                                   "f":  "33.jpg",
