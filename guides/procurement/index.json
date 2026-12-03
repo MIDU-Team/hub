@@ -280,8 +280,8 @@
                               },
                               {
                                   "f":  "50.jpg",
-                                  "title":  "Please review and tell us",
-                                  "note":  "This guide is a proposal for Finance to review. Every role, limit and report can be adjusted. If Finance uses an accounting system, the Hub can prepare its data in the format that system imports."
+                                  "title":  "Please review, approve and tell us",
+                                  "note":  "The whole procurement and payment cycle in this guide is a proposal for Finance to approve or change: the steps, the approvers, the limits and the payment rule. Please also name who in Finance will work in the Hub, tell us which accounting software you use, and whether the Hub should send its data there one way only."
                               },
                               {
                                   "f":  "51.jpg",
@@ -562,8 +562,8 @@
                               },
                               {
                                   "f":  "50.jpg",
-                                  "title":  "نرجو المراجعة وإخبارنا",
-                                  "note":  "هذا الدليل مقترح لمراجعة المالية. كل دور وحد وتقرير قابل للتعديل. إذا كانت المالية تستخدم نظاماً محاسبياً، تستطيع المنصة تجهيز بياناتها بالصيغة التي يستوردها النظام."
+                                  "title":  "نرجو المراجعة والاعتماد وإخبارنا",
+                                  "note":  "دورة المشتريات والسداد في هذا الدليل مقترح للمالية لاعتماده أو تعديله: الخطوات والمعتمدون والحدود وقاعدة السداد. نرجو أيضاً تحديد من من المالية سيعمل على المنصة، وأي برنامج محاسبة تستخدمون، وهل ترسل المنصة بياناتها إليه باتجاه واحد فقط."
                               },
                               {
                                   "f":  "51.jpg",
