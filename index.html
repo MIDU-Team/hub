@@ -5980,6 +5980,26 @@ async function hubStampDn(file,docNo,dnNo){
   if(s)file=s;else toast("⚠ "+tr("The electronic stamp could not be loaded – the delivery note is saved without it. Ask Logistics for access to MIDU Hub Data › 00 System.","تعذر تحميل الختم الإلكتروني – حُفظت المذكرة بدونه. اطلب من اللوجستيات صلاحية MIDU Hub Data › 00 System."));}
   catch(e){console.warn("stamp",e);toast("⚠ "+tr("Stamping failed, the file is saved as it is: ","تعذر الختم، حُفظ الملف كما هو: ")+e.message);}}
  return S.call(this,file,folder,docNo,tag,...r);};}
+/* ===================== Update 174: signed GRN / MDS scans come to the Logistics Manager (Azzam, 3 Dec 2026) =====================
+   Paper stays: print → the driver / receiver signs → the storekeeper scans it → "Attach signed copy" (or the box on the MDS form).
+   1. Every signed GRN / MDS scan e-mails the Logistics Manager (WH_LM) with the document details and a link to the scan in SharePoint.
+   2. Home + Warehouse dashboard: GRN / MDS from 3 Dec 2026 still without a signed scan after 2 days, for Logistics and storekeepers. */
+const SG_FROM="2026-12-03",SG_DAYS=2,SP_DOC_URL="https://mblaec.sharepoint.com/sites/MIDULogistics/Shared%20Documents/MIDU%20Hub%20Data/";
+const sgLink=a=>a&&(a.url||(a.path?SP_DOC_URL+String(a.path).split("/").map(encodeURIComponent).join("/"):""));
+{const S=saveAtt;saveAtt=async function(file,folder,docNo,tag,...r){const a=await S.call(this,file,folder,docNo,tag,...r);
+ try{const no=String(docNo||""),t=/^GRN-/.test(no)?"GRN":/^MDS-/.test(no)?"MDS":"";
+  if(a&&t&&/^signed (GRN|sheet)/i.test(String(tag||""))&&whL(apMe())!==whL(WH_LM)){
+   setTimeout(()=>{try{const d=(D.docs||[]).find(x=>x.no===no)||{},u=sgLink(a),what=t==="GRN"?"GRN signed by the supplier / driver":"MDS signed by the receiver";
+    mailSend(WH_LM,`Signed ${t} scanned: ${no}`,[`<b>${esc(apMe()||"The storekeeper")}</b> attached the ${what}: <b>${esc(no)}</b>.`,
+     `${t==="GRN"?"Supplier":"Issued to"}: ${esc(d.party||"—")} · Date: ${esc(d.date||"")} · Lines: ${(d.lines||[]).length}${d.dn?" · Delivery note: "+esc(d.dn):""}`,
+     u?`<a href="${u}">Open the signed scan (${esc(a.name||"file")})</a>`:`File: ${esc(a.path||a.name||"")}`],t==="GRN"?"grn":"mds");}catch(e){console.warn("sg mail",e);}},1500);}}
+ catch(e){console.warn("sg mail",e);}return a;};}
+function sgMissing(){const now=new Date();return (D.docs||[]).filter(d=>(d.type==="GRN"||d.type==="MDS")&&d.date&&d.date>=SG_FROM&&!d.cancelled&&!d.rej&&d.status!=="Deleted"&&!(d.att||[]).some(a=>a.kind==="signed")&&(now-new Date(d.date+"T12:00:00"))/864e5>=SG_DAYS).sort((a,b)=>a.date<b.date?-1:1);}
+function sgBox(){const M=sgMissing();if(!M.length)return "";const days=d=>Math.floor((new Date()-new Date(d.date+"T12:00:00"))/864e5);
+ return `<div class="banner" style="background:#FFFBEB;border-color:#F59E0B;color:#7C2D12"><b>📎 ${tr("Signed copy not attached yet","النسخة الموقعة لم تُرفق بعد")} (${M.length})</b> – ${tr("print, get it signed by the driver / receiver, scan, then “Attach signed copy”.","اطبع، وقّعها من السائق / المستلم، امسحها، ثم «إرفاق النسخة الموقعة».")}<br>`+
+  M.slice(0,8).map(d=>`<a href="#${d.type==="GRN"?"grn":"mds"}" onclick="go('${d.type==="GRN"?"grn":"mds"}');return false" style="color:#7C2D12"><b class="en">${esc(d.no)}</b></a> · ${esc(d.party||"")} · ${days(d)} ${tr("days","يوم")}`).join("<br>")+(M.length>8?`<br>… +${M.length-8}`:"")+`</div>`;}
+{const V=VIEWS.home;if(V)VIEWS.home=()=>{const h=V();try{if(!hubRemindFor(["logistics","storekeeper"]))return h;const b=sgBox();if(!b)return h;const i=h.indexOf('<div class="card">');return i<0?b+h:h.slice(0,i)+b+h.slice(i);}catch(e){return h;}};}
+{const V=VIEWS.dashWH;if(V)VIEWS.dashWH=()=>{const h=V();try{const b=sgBox();if(!b)return h;const i=h.indexOf('<div class="card">');return i<0?b+h:h.slice(0,i)+b+h.slice(i);}catch(e){return h;}};}
 </script>
 </body>
 </html>
