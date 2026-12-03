@@ -1,7 +1,7 @@
 {
     "v":  1,
     "category":  "procurement",
-    "updated":  "2026-11-28",
+    "updated":  "2026-12-03",
     "title":  {
                   "en":  "Procurement \u0026 finance – from purchase request to project cost",
                   "ar":  "المشتريات والمالية – من طلب الشراء إلى تكلفة المشروع"
@@ -119,6 +119,16 @@
                                   "note":  "Open it from the card “Revise an issued PO” on the PO screen. A PO returned not approved can also be corrected this way instead of cancelled."
                               },
                               {
+                                  "f":  "22a.jpg",
+                                  "title":  "A PO already signed on paper? Register it",
+                                  "note":  "During the change-over some POs are still issued in Excel and signed on paper. Register each one here with its own number, its PR, the prices and the signed PDF, so the PR shows PO issued and the delivery can be confirmed in the Hub. New POs are issued from the approved comparison (page 19)."
+                              },
+                              {
+                                  "f":  "22b.jpg",
+                                  "title":  "Confirm the delivery, attach the delivery note",
+                                  "note":  "For services, rentals and deliveries straight to site. Type the quantity delivered and the delivery note number, attach the signed delivery note, and press Confirm. A wrong confirmation can be removed with Undo (two clicks); it stays in the history. The totals per invoice are compared with the supplier invoice before payment."
+                              },
+                              {
                                   "f":  "23.jpg",
                                   "title":  "Receiving and returning to the supplier",
                                   "note":  ""
@@ -165,8 +175,8 @@
                               },
                               {
                                   "f":  "32.jpg",
-                                  "title":  "A small purchase up to 5,000 SAR",
-                                  "note":  "Bandar uses this for small cash buys from the market. Every voucher is charged to its cost center at once."
+                                  "title":  "A small purchase up to 10,000 SAR",
+                                  "note":  "Bandar uses this for small cash buys from the market, up to SAR 10,000 incl. VAT per voucher. Every voucher is charged to its cost center at once. Above the limit a PR with quotations and a PO is needed."
                               },
                               {
                                   "f":  "33.jpg",
@@ -376,6 +386,16 @@
                                   "note":  "افتحه من بطاقة «تعديل أمر شراء صادر» في شاشة أوامر الشراء. أمر الشراء المعاد غير معتمد يمكن تصحيحه بهذه الطريقة بدل إلغائه."
                               },
                               {
+                                  "f":  "22a.jpg",
+                                  "title":  "أمر شراء موقّع ورقياً؟ سجّله في المنصة",
+                                  "note":  "خلال فترة الانتقال ما زالت بعض أوامر الشراء تصدر في Excel وتوقّع ورقياً. سجّل كل أمر هنا برقمه وطلب الشراء والأسعار والنسخة الموقعة، فيظهر الطلب «صدر أمر الشراء» ويمكن تأكيد التوريد في المنصة. أوامر الشراء الجديدة تصدر من المقارنة المعتمدة (صفحة 19)."
+                              },
+                              {
+                                  "f":  "22b.jpg",
+                                  "title":  "أكّد التوريد وأرفق سند التسليم",
+                                  "note":  "للخدمات والإيجارات والتوريد المباشر للموقع. اكتب الكمية المستلمة ورقم سند التسليم، أرفق السند الموقع واضغط تأكيد. يمكن إزالة التأكيد الخاطئ بزر تراجع (نقرتان) ويبقى في السجل. تُقارن الإجماليات حسب الفاتورة مع فاتورة المورد قبل الدفع."
+                              },
+                              {
                                   "f":  "23.jpg",
                                   "title":  "الاستلام والإرجاع للمورد",
                                   "note":  ""
@@ -422,8 +442,8 @@
                               },
                               {
                                   "f":  "32.jpg",
-                                  "title":  "شراء صغير حتى 5,000 ريال",
-                                  "note":  "يستخدمها بندر للمشتريات النقدية الصغيرة من السوق. كل سند يُحمّل على مركز تكلفته فوراً."
+                                  "title":  "شراء صغير حتى 10,000 ريال",
+                                  "note":  "يستخدمها بندر للمشتريات النقدية الصغيرة من السوق، حتى 10,000 ريال مع الضريبة لكل سند. كل سند يُحمّل على مركز تكلفته فوراً. فوق الحد يلزم طلب شراء بعروض أسعار وأمر شراء."
                               },
                               {
                                   "f":  "33.jpg",
