@@ -6032,6 +6032,36 @@ let PAY_F="";
 /* petty cash vouchers – Finance approval, now on the Petty cash custody screen */
 {const V=VIEWS.pcash;if(V)VIEWS.pcash=()=>{let h=V();try{if(typeof M365!=="undefined"&&M365.can&&!M365.can("fin"))return h;const pcs=D.pos.filter(p=>p.kind==="PC"&&!p.cancelled);if(!pcs.length)return h;
  h+=`<div class="card"><h2>${tr("Petty cash vouchers — Finance approval","سندات العهدة النثرية — اعتماد المالية")}</h2><table class="t"><tr><th>${tr("Voucher","السند")}</th><th>${tr("Shop","المحل")}</th><th>${tr("Cost center","مركز التكلفة")}</th><th>${tr("Class","التصنيف")}</th><th class="num">${tr("Total incl. VAT","الإجمالي مع الضريبة")}</th><th>${tr("Finance","المالية")}</th></tr>${pcs.map(p=>`<tr><td class="en"><b>${esc(p.no)}</b></td><td class="en">${esc(p.sup||"")}</td><td class="en">${esc(p.cc||"")}</td><td>${tag((p.lines[0]||{}).cls||"",((p.lines[0]||{}).cls)==="CAPEX"?"a":"b")}</td><td class="num">${money(poTotal(p)*(1+vatR(p)))}</td><td>${typeof pcTag==="function"?pcTag(p):""} ${p.fin==="Approved"?tag(tr("Approved","معتمد"),"g"):`<button class="b g sm" data-pcok="${esc(p.no)}">${tr("Approve","اعتماد")}</button>`} <button class="b l sm" data-doc="${esc(p.no)}">${tr("Print","طباعة")}</button></td></tr>`).join("")}</table></div>`;}catch(e){console.warn(e);}return h;};}
+/* ===================== Update 178: Supplier invoices ↔ CAPEX & OPEX – show how they match (Azzam, 3 Dec 2026) =====================
+   The monthly table counts REGISTERED invoices; CAPEX & OPEX counts ALL costs (PO lines in the PO month, utilities from readings,
+   back charges, rent, asset moves, MIDU Steel purchases). A reconciliation card per month and project lists every difference;
+   any amount it cannot explain is shown as "Other difference" so the two totals always visibly agree. */
+let REC_M="",REC_P="ASP";
+function recMatch(M,P){const r2x=v=>Math.round(v*100)/100,inP=cc=>projOf(cc)===P;
+ const R=costRows().filter(r=>r.month===M&&(r.proj||projOf(r.cc))===P),X=R.reduce((a,r)=>a+(+r.excl||0),0),poInv=R.filter(r=>r.src==="inv").reduce((a,r)=>a+(+r.excl||0),0);
+ const C=cxLines().filter(x=>x.m===M&&inP(x.cc)),tot=C.reduce((a,x)=>a+(+x.amt||0),0);
+ const isReg=x=>["cost","pca","rent"].includes(x.src)||(x.src==="po"&&/^PC-/.test(String(x.order||"")));
+ const G=[["po",tr("PO costs, counted in the PO's month (supplier invoice not needed)","تكاليف أوامر الشراء في شهر الأمر")],["ut",tr("Utilities from the daily readings","الخدمات من القراءات اليومية")],["bc",tr("Back charges to contractors / Concrete","التحميل على المقاولين / الخرسانة")],["ms",tr("MIDU Steel purchases recorded in the Hub (not registered as invoices)","مشتريات MIDU Steel المسجلة في المنصة (غير مسجلة كفواتير)")],["amove",tr("Assets moved between projects","أصول منقولة بين المشاريع")],["oth",tr("Other CAPEX & OPEX lines","بنود أخرى")]];
+ const grp=x=>x.src==="po"&&String(x.order||"")===tr("Invoice","فاتورة")?"ms":["po","gr","timesheet"].includes(x.src)?"po":["ut","mbl","utility"].includes(x.src)?"ut":x.src==="bc"?"bc":x.src==="amove"?"amove":"oth";
+ const S={};C.filter(x=>!isReg(x)).forEach(x=>{const k=grp(x);S[k]=(S[k]||0)+(+x.amt||0);});
+ const regCx=C.filter(isReg).reduce((a,x)=>a+(+x.amt||0),0),exp=X-poInv+Object.values(S).reduce((a,v)=>a+v,0),diff=r2x(tot-exp);
+ return {X:r2x(X),poInv:r2x(poInv),rows:G.filter(g=>Math.abs(S[g[0]]||0)>=0.005).map(g=>[g[1],r2x(S[g[0]])]),tot:r2x(tot),diff,regCx:r2x(regCx)};}
+{const V=VIEWS.costs;if(V)VIEWS.costs=()=>{let h=V();try{
+ h=h.split(tr("Monthly cost per project (SAR, excl. VAT)","التكلفة الشهرية لكل مشروع (ريال، قبل الضريبة)")).join(tr("Registered invoices per month (SAR, excl. VAT)","الفواتير المسجلة شهرياً (ريال، قبل الضريبة)"));
+ const Ms=[...new Set(costRows().map(r=>r.month).concat(cxLines().map(x=>x.m)).filter(m=>m&&m.startsWith(COST_Y)))].sort();if(!Ms.length)return h;
+ if(!REC_M||!Ms.includes(REC_M)){const cur=today().slice(0,7);REC_M=Ms.filter(m=>m<cur).pop()||Ms[Ms.length-1];}
+ const r=recMatch(REC_M,REC_P),row=(a,b,s)=>`<tr${s?` style="${s}"`:""}><td>${a}</td><td class="num">${b}</td></tr>`;
+ const card=`<div class="card" id="recCard"><h2>${tr("How this matches CAPEX & OPEX","كيف يطابق هذا CAPEX & OPEX")}</h2>
+ <div class="btns" style="gap:10px;flex-wrap:wrap;margin-bottom:10px"><label>${tr("Month","الشهر")} <select id="recM">${Ms.map(m=>`<option value="${m}" ${m===REC_M?"selected":""}>${monthName(m)}</option>`).join("")}</select></label>
+ <label>${tr("Project","المشروع")} <select id="recP">${PJ_CODES().map(c=>`<option ${c===REC_P?"selected":""}>${esc(c)}</option>`).join("")}</select></label></div>
+ <table class="t" style="max-width:900px">${row(`<b>${tr("Registered invoices (table above)","الفواتير المسجلة (الجدول أعلاه)")}</b>`,`<b>${money(r.X)}</b>`)}
+ ${r.poInv?row(tr("− PO invoices already counted as PO costs below","− فواتير أوامر شراء محسوبة ضمن تكاليف الأوامر أدناه"),"− "+money(r.poInv)):""}
+ ${r.rows.map(x=>row("+ "+x[0],money(x[1]))).join("")}
+ ${Math.abs(r.diff)>=1?row(`<span style="color:#B42318">${tr("Other difference – tell Logistics","فرق آخر – أبلغ اللوجستيات")}</span>`,money(r.diff)):""}
+ ${row(`<b>= ${tr("CAPEX & OPEX","CAPEX & OPEX")} · ${esc(REC_P)} · ${monthName(REC_M)}</b>`,`<b>${money(r.tot)}</b>`,"border-top:2px solid #1B2537")}</table>
+ <p class="hint" style="margin-top:8px">${tr("PO costs count in CAPEX & OPEX from the PO itself; when their supplier invoice is registered it is not counted twice. Utilities come from the daily readings × rates.","تكاليف أوامر الشراء تُحسب من الأمر نفسه؛ وعند تسجيل فاتورتها لا تُحسب مرتين. الخدمات من القراءات اليومية × الأسعار.")}</p></div>`;
+ const i=h.lastIndexOf('<div class="card">');h=i>-1?h.slice(0,i)+card+h.slice(i):h+card;}catch(e){console.warn("rec",e);}return h;};}
+{const B=BIND.costs;if(B)BIND.costs=()=>{B();try{const rc=$("#recCard"),t=tr("Registered invoices per month (SAR, excl. VAT)","الفواتير المسجلة شهرياً (ريال، قبل الضريبة)"),h2=[...document.querySelectorAll("#main h2")].find(x=>x.textContent.includes(t)),c=h2&&h2.closest(".card");if(rc&&c&&c!==rc)c.after(rc);}catch(e){}const m=$("#recM"),p=$("#recP");if(m)m.onchange=()=>{REC_M=m.value;render();};if(p)p.onchange=()=>{REC_P=p.value;render();};};}
 {const B=BIND.pcash;if(B)BIND.pcash=()=>{B();try{if(typeof bindDocBtns==="function")bindDocBtns();}catch(e){}document.querySelectorAll("[data-pcok]").forEach(b=>b.onclick=()=>{const p=D.pos.find(x=>x.no===b.dataset.pcok);if(!p)return;p.fin="Approved";persist();render();toast("✔ "+tr("Petty cash voucher approved","تم اعتماد سند النثرية"));});};}
 </script>
 </body>
