@@ -15,18 +15,23 @@
                               },
                               {
                                   "f":  "02.jpg",
-                                  "title":  "Eight roles, one cycle",
-                                  "note":  "Every step has one owner. The Hub shows each person only what waits for them, in My approvals, and signs with their own PIN. Names are the people in the roles today; if a role changes, the Hub users list is updated, not the cycle."
+                                  "title":  "Nine roles, one cycle",
+                                  "note":  "Every step has one owner. Procurement is split: Raghad prepares the comparison, Rawan issues the PO. Each project has its own Project Director. The Hub shows each person only what waits for them, in My approvals, and each signs with their own PIN."
                               },
                               {
                                   "f":  "03.jpg",
                                   "title":  "One purchase, ten steps",
-                                  "note":  "This is the whole cycle. Nothing is bought without an approved PR, nothing is ordered without an approved comparison, nothing is received without an approved PO, and nothing is paid without a signed payment voucher. Each step opens the next one automatically and sends an e-mail to the next person."
+                                  "note":  "This is the whole cycle. Nothing is bought without an approved PR, nothing is ordered without an approved comparison, nothing is received without an approved PO, and nothing is paid without a signed payment voucher. Every PO is approved by the project\u0027s PD and then the CEO; a comparison needs the CEO only above 50,000 SAR."
+                              },
+                              {
+                                  "f":  "03a.jpg",
+                                  "title":  "Which pages are yours",
+                                  "note":  "Start with pages 1–5, then open only your own pages. Every screen page has orange numbers: number 1 on the screen is number 1 in the list under it."
                               },
                               {
                                   "f":  "04.jpg",
                                   "title":  "Limits the Hub applies by itself",
-                                  "note":  "These limits are built into the screens, so nobody has to remember them. The Hub counts the quotations needed, adds the CEO when the amount needs it, shows the budget to every approver, and warns when one purchase looks split into smaller PRs."
+                                  "note":  "These limits are built into the screens, so nobody has to remember them. The Hub counts the quotations needed, sends every PO to the project\u0027s PD and the CEO, adds the CEO to a comparison above 50,000, shows the budget to every approver, warns about split PRs and blocks a PO whose project has no PD."
                               },
                               {
                                   "f":  "05.jpg",
@@ -56,7 +61,12 @@
                               {
                                   "f":  "10.jpg",
                                   "title":  "Everything waiting for you, in one list",
-                                  "note":  "Najed, Osama and Marwan open My approvals: it lists only what waits for them. An e-mail also arrives when something new is waiting. Not approve always needs a reason and sends the document back."
+                                  "note":  "Every approver opens My approvals: it lists only what waits for them. The table shows who approves each document and in which order. An e-mail also arrives when something new is waiting. Not approve always needs a reason and sends the document back."
+                              },
+                              {
+                                  "f":  "10a.jpg",
+                                  "title":  "Project approvers",
+                                  "note":  "Each project has its own Project Director, taken from the cost center. Azzam (admin) types the PD of every project here; until then the POs of that project cannot be sent. The CEO is Marwan unless another name is typed."
                               },
                               {
                                   "f":  "11.jpg",
@@ -91,7 +101,7 @@
                               {
                                   "f":  "17.jpg",
                                   "title":  "The comparison sheet for the file",
-                                  "note":  "After the technical review, Finance and the PD approve the comparison. The printed sheet carries every signature with its date."
+                                  "note":  "After the technical review, Finance and the PD approve the comparison. Above 50,000 SAR a CEO box is added and Marwan approves after the PD. The printed sheet carries every signature with its date."
                               },
                               {
                                   "f":  "18.jpg",
@@ -99,9 +109,14 @@
                                   "note":  ""
                               },
                               {
+                                  "f":  "18a.jpg",
+                                  "title":  "Choose the project first",
+                                  "note":  "Rawan first picks the project: the list then shows only that project\u0027s PRs, and the line beside it shows who will approve the PO. A red warning means the project has no Project Director yet – the button stays grey until Azzam adds one."
+                              },
+                              {
                                   "f":  "19.jpg",
                                   "title":  "Issue the PO from the approved comparison",
-                                  "note":  "Only PRs with a fully approved comparison appear here. The supplier, prices and VAT come from the comparison and cannot be typed again. If the delivery date is later than the date needed on site, the Hub asks you to confirm."
+                                  "note":  "Only PRs with a fully approved comparison appear here. The supplier, prices and VAT come from the comparison and cannot be typed again. Every PO goes to the project\u0027s PD, then the CEO. If the delivery date is later than the date needed on site, the Hub asks you to confirm."
                               },
                               {
                                   "f":  "20.jpg",
@@ -111,7 +126,7 @@
                               {
                                   "f":  "21.jpg",
                                   "title":  "The PO sent to the supplier",
-                                  "note":  "Send the PO to the supplier only when it shows fully signed. The deliveries and invoices received on it are listed at the bottom."
+                                  "note":  "Send the PO to the supplier only when it shows fully signed: Project Director and CEO. The Finance Manager box shows Not required. The deliveries and invoices received on it are listed at the bottom."
                               },
                               {
                                   "f":  "22.jpg",
@@ -121,7 +136,7 @@
                               {
                                   "f":  "22a.jpg",
                                   "title":  "A PO already signed on paper? Register it",
-                                  "note":  "During the change-over some POs are still issued in Excel and signed on paper. Register each one here with its own number, its PR, the prices and the signed PDF, so the PR shows PO issued and the delivery can be confirmed in the Hub. New POs are issued from the approved comparison (page 19)."
+                                  "note":  "During the change-over some POs are still issued in Excel and signed on paper. Register each one here with its own number, its PR, the prices and the signed PDF, so the PR shows PO issued and the delivery can be confirmed in the Hub. New POs are issued from the approved comparison (page 22)."
                               },
                               {
                                   "f":  "22b.jpg",
@@ -282,18 +297,23 @@
                               },
                               {
                                   "f":  "02.jpg",
-                                  "title":  "ثمانية أدوار، دورة واحدة",
-                                  "note":  "لكل خطوة مسؤول واحد. تعرض المنصة لكل شخص ما ينتظره فقط في «اعتماداتي»، ويوقّع برمزه. الأسماء هي أصحاب الأدوار اليوم؛ إذا تغير الدور تُحدَّث قائمة المستخدمين ولا تتغير الدورة."
+                                  "title":  "تسعة أدوار، دورة واحدة",
+                                  "note":  "لكل خطوة مسؤول واحد. المشتريات مقسمة: رغد تعد المقارنة وروان تصدر أمر الشراء. لكل مشروع مدير مشروع خاص به. تعرض المنصة لكل شخص ما ينتظره فقط في اعتماداتي، وكل شخص يوقّع برمزه السري."
                               },
                               {
                                   "f":  "03.jpg",
                                   "title":  "عملية شراء واحدة، عشر خطوات",
-                                  "note":  "هذه الدورة كاملة. لا شراء بدون طلب معتمد، ولا طلب من المورد بدون مقارنة معتمدة، ولا استلام بدون أمر شراء معتمد، ولا سداد بدون سند صرف موقّع. كل خطوة تفتح التالية تلقائياً وترسل بريداً للشخص التالي."
+                                  "note":  "هذه الدورة كاملة. لا شراء بدون طلب معتمد، ولا طلب من مورد بدون مقارنة معتمدة، ولا استلام بدون أمر شراء معتمد، ولا سداد بدون سند صرف موقّع. كل أمر شراء يعتمده مدير المشروع ثم الرئيس التنفيذي؛ والمقارنة تحتاج الرئيس فقط فوق 50,000 ريال."
+                              },
+                              {
+                                  "f":  "03a.jpg",
+                                  "title":  "ما هي صفحاتك",
+                                  "note":  "ابدأ بالصفحات 1–5، ثم افتح صفحاتك فقط. كل صفحة شاشة فيها أرقام برتقالية: الرقم 1 على الشاشة هو الرقم 1 في القائمة تحتها."
                               },
                               {
                                   "f":  "04.jpg",
                                   "title":  "حدود تطبقها المنصة تلقائياً",
-                                  "note":  "هذه الحدود مبنية في الشاشات فلا يحتاج أحد لتذكرها. تحسب المنصة عدد العروض المطلوبة وتضيف الرئيس التنفيذي عند الحاجة وتعرض الميزانية لكل معتمد وتنبّه إذا بدا أن الشراء جُزّئ لطلبات أصغر."
+                                  "note":  "هذه الحدود مبنية في الشاشات فلا يحتاج أحد لتذكرها. تحسب المنصة عدد العروض، وترسل كل أمر شراء لمدير المشروع والرئيس التنفيذي، وتضيف الرئيس للمقارنة فوق 50,000، وتعرض الميزانية لكل معتمد، وتنبّه لتجزئة الطلبات، وتمنع أمر الشراء لمشروع بدون مدير مشروع."
                               },
                               {
                                   "f":  "05.jpg",
@@ -323,7 +343,12 @@
                               {
                                   "f":  "10.jpg",
                                   "title":  "كل ما ينتظرك في قائمة واحدة",
-                                  "note":  "يفتح ناجد وأسامة ومروان «اعتماداتي»: تعرض فقط ما ينتظرهم. يصل بريد أيضاً عند وجود شيء جديد. عدم الاعتماد يحتاج دائماً سبباً ويعيد المستند."
+                                  "note":  "كل معتمد يفتح اعتماداتي: تعرض فقط ما ينتظره. الجدول يوضح من يعتمد كل مستند وبأي ترتيب. يصل بريد أيضاً عند وجود شيء جديد. عدم الاعتماد يحتاج دائماً سبباً ويعيد المستند."
+                              },
+                              {
+                                  "f":  "10a.jpg",
+                                  "title":  "معتمدو المشاريع",
+                                  "note":  "لكل مشروع مدير مشروع خاص به يُؤخذ من مركز التكلفة. يكتب عزام (المسؤول) مدير كل مشروع هنا؛ وحتى ذلك لا تُرسل أوامر شراء هذا المشروع. الرئيس التنفيذي مروان ما لم يُكتب اسم آخر."
                               },
                               {
                                   "f":  "11.jpg",
@@ -358,7 +383,7 @@
                               {
                                   "f":  "17.jpg",
                                   "title":  "ورقة المقارنة للملف",
-                                  "note":  "بعد المراجعة الفنية تعتمد المالية والمدير المقارنة. الورقة المطبوعة تحمل كل توقيع بتاريخه."
+                                  "note":  "بعد المراجعة الفنية تعتمد المالية ومدير المشروع المقارنة. فوق 50,000 ريال تُضاف خانة الرئيس التنفيذي ويعتمد مروان بعد مدير المشروع. الورقة المطبوعة تحمل كل توقيع مع تاريخه."
                               },
                               {
                                   "f":  "18.jpg",
@@ -366,9 +391,14 @@
                                   "note":  ""
                               },
                               {
+                                  "f":  "18a.jpg",
+                                  "title":  "اختر المشروع أولاً",
+                                  "note":  "تختار روان المشروع أولاً: تعرض القائمة طلبات هذا المشروع فقط، والسطر بجانبه يوضح من سيعتمد أمر الشراء. التنبيه الأحمر يعني أن المشروع بدون مدير مشروع بعد – يبقى الزر رمادياً حتى يضيفه عزام."
+                              },
+                              {
                                   "f":  "19.jpg",
                                   "title":  "أصدر أمر الشراء من المقارنة المعتمدة",
-                                  "note":  "تظهر هنا فقط الطلبات ذات المقارنة المعتمدة بالكامل. المورد والأسعار والضريبة تأتي من المقارنة ولا تُكتب من جديد. إذا كان تاريخ التوريد بعد تاريخ الحاجة في الموقع تطلب المنصة التأكيد."
+                                  "note":  "تظهر هنا فقط الطلبات ذات المقارنة المعتمدة بالكامل. المورد والأسعار والضريبة من المقارنة ولا تُكتب مرة أخرى. كل أمر شراء يذهب لمدير المشروع ثم الرئيس التنفيذي. إذا كان تاريخ التوريد بعد تاريخ الحاجة في الموقع تطلب المنصة التأكيد."
                               },
                               {
                                   "f":  "20.jpg",
@@ -378,7 +408,7 @@
                               {
                                   "f":  "21.jpg",
                                   "title":  "أمر الشراء المرسل للمورد",
-                                  "note":  "أرسل أمر الشراء للمورد فقط عندما يظهر موقّعاً بالكامل. الاستلامات والفواتير عليه تظهر في الأسفل."
+                                  "note":  "أرسل أمر الشراء للمورد فقط عندما يظهر موقّعاً بالكامل: مدير المشروع والرئيس التنفيذي. خانة المدير المالي تظهر «غير مطلوب». التوريدات والفواتير المستلمة عليه تظهر في الأسفل."
                               },
                               {
                                   "f":  "22.jpg",
@@ -388,7 +418,7 @@
                               {
                                   "f":  "22a.jpg",
                                   "title":  "أمر شراء موقّع ورقياً؟ سجّله في المنصة",
-                                  "note":  "خلال فترة الانتقال ما زالت بعض أوامر الشراء تصدر في Excel وتوقّع ورقياً. سجّل كل أمر هنا برقمه وطلب الشراء والأسعار والنسخة الموقعة، فيظهر الطلب «صدر أمر الشراء» ويمكن تأكيد التوريد في المنصة. أوامر الشراء الجديدة تصدر من المقارنة المعتمدة (صفحة 19)."
+                                  "note":  "خلال فترة الانتقال ما زالت بعض أوامر الشراء تصدر في Excel وتوقّع ورقياً. سجّل كل واحد هنا برقمه وطلبه وأسعاره والنسخة الموقعة، ليظهر الطلب «صدر أمر الشراء» ويمكن تأكيد التوريد في المنصة. أوامر الشراء الجديدة تصدر من المقارنة المعتمدة (صفحة 22)."
                               },
                               {
                                   "f":  "22b.jpg",
