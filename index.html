@@ -548,8 +548,8 @@ VIEWS.grn=()=>{const w=whOpts();const ref=!!window.WHREF;
  ${fld("gBy",tr("Received by","المستلم"),{req:true,list:"staffL"})}${fld("gRem",tr("Remarks","ملاحظات"),{w:"w2"})}</div></div>
  <div class="card"><h2>${tr("Items","الأصناف")}</h2><div style="overflow:auto"><table class="t" id="gLines"><tr><th style="min-width:300px">${tr("Item – pick a stock line or type a NEW item","الصنف – اختر سطر مخزون أو اكتب صنفاً جديداً")}</th><th>${tr("Stock line","سطر المخزون")}</th><th>${tr("Item code","كود الصنف")}</th><th>${tr("Description","الوصف")}</th><th>${tr("Unit","الوحدة")}</th><th>${tr("Department","القسم")}</th><th style="width:90px">${tr("Qty","الكمية")}</th><th style="width:120px">${tr("Condition","الحالة")}</th><th></th></tr></table></div>
  <div class="btns"><button class="b l" id="gAdd">${tr("+ Add line","+ إضافة سطر")}</button></div></div>
- <div class="card"><h2>${tr("Stamped delivery note and checks","مذكرة التسليم المختومة والتحقق")}</h2><div class="fg">${attBox("gAtt",tr("Stamped & signed delivery note (scan or photo)","مذكرة التسليم المختومة والموقعة (مسح أو صورة)"),tr("PDF or photo. Saved in MIDU Hub Data › 01 Warehouse & Assets › 01 Signed GRN › month.","PDF أو صورة. تُحفظ في MIDU Hub Data › 01 Warehouse & Assets › 01 Signed GRN › الشهر."))}
- <div class="f w2"><label>${tr("Storekeeper checks","تحقق أمين المستودع")} <span class="req">*</span></label>${chk("gC1",tr("Quantities counted and match the delivery note / PO","الكميات معدودة ومطابقة لمذكرة التسليم / أمر الشراء"))}${chk("gC2",tr("Items inspected – condition recorded for each line","تم فحص الأصناف – الحالة مسجلة لكل سطر"))}${chk("gC3",tr("Delivery note stamped and signed by the storekeeper","مذكرة التسليم مختومة وموقعة من أمين المستودع"))}</div></div>
+ <div class="card"><h2>${tr("Delivery note and checks","مذكرة التسليم والتحقق")}</h2><div class="fg">${attBox("gAtt",tr("Supplier delivery note, signed (scan or photo) – the Hub adds the electronic stamp","مذكرة تسليم المورد موقعة (مسح أو صورة) – المنصة تضيف الختم الإلكتروني"),tr("PDF or photo. Saved in MIDU Hub Data › 01 Warehouse & Assets › 01 Signed GRN › month.","PDF أو صورة. تُحفظ في MIDU Hub Data › 01 Warehouse & Assets › 01 Signed GRN › الشهر."))}
+ <div class="f w2"><label>${tr("Storekeeper checks","تحقق أمين المستودع")} <span class="req">*</span></label>${chk("gC1",tr("Quantities counted and match the delivery note / PO","الكميات معدودة ومطابقة لمذكرة التسليم / أمر الشراء"))}${chk("gC2",tr("Items inspected – condition recorded for each line","تم فحص الأصناف – الحالة مسجلة لكل سطر"))}${chk("gC3",tr("Delivery note signed by the storekeeper (the Hub stamps it when you save)","مذكرة التسليم موقعة من أمين المستودع (المنصة تختمها عند الحفظ)"))}</div></div>
  <div class="btns"><span style="flex:1"></span><button class="b g" id="gSave">${tr("Save receipt","حفظ الاستلام")}</button></div></div>${recentDocs("GRN")}
  ${dl("itemL",[...whLines().map(slLabel),...D.items.filter(i=>!lineFor(i.code)).map(itemLabel)])}${dl("supL",SUPS)}${dl("poL",["PETTY CASH",...new Set(["MBL BC 2601908",...D.docs.filter(d=>d.type==="GRN"&&/^MBL/i.test(d.po||"")).map(d=>d.po)]),...D.pos.filter(p=>(p.kind==="PO"||p.kind==="PC")&&!p.cancelled).map(p=>p.no)])}${dl("spL",WR().sps)}${dl("staffL",[...new Set([...WR().staff.map(s=>s.name),...D.emps.map(e=>e.name)])])}`;};
 function gRow(){const r=document.createElement("tr");const cats=WR().cats;
@@ -584,7 +584,7 @@ BIND.grn=()=>{const tb=$("#gLines");const ED=WH_EDIT&&WH_EDIT.type==="GRN"?D.doc
      if(nc){sl=nc.sl;slNew.push({sl,code:l.code});const it=item(l.code);if(it)slItems.push([it,sl]);}}
     lines.push({code:l.code,sl,desc:l.desc,unit:l.unit,dept:l.dept||"",qty:qn,cond,...(sl&&!l.sl?{newSl:true}:{}),...(r._poLine!=null?{poLine:r._poLine}:{})});}}
   if(!lines.length)return msg("err",ERR.lines());
-  const f=$("#gAtt").files[0];const oldAtt=ED?(ED.att||[]):[];if(!f&&!oldAtt.some(a=>a.kind==="dn"))return msg("err",tr("Attach the stamped delivery note (scan or photo).","أرفق مذكرة التسليم المختومة (مسح أو صورة)."));
+  const f=$("#gAtt").files[0];const oldAtt=ED?(ED.att||[]):[];if(!f&&!oldAtt.some(a=>a.kind==="dn"))return msg("err",tr("Attach the signed delivery note (scan or photo).","أرفق مذكرة التسليم الموقعة (مسح أو صورة)."));
   if(!$("#gC1").checked||!$("#gC2").checked||!$("#gC3").checked)return msg("err",tr("Tick the three storekeeper checks.","حدد خانات التحقق الثلاث."));
   if(ED){const e=whReverse(ED,true);if(e)return msg("err",esc(e));}
   const no=ED?ED.no:nextNo("GRN");let att=null;if(f){try{att=await saveAtt(f,attDir("GRN",$("#gDate").value),no,"stamped delivery note "+$("#gDn").value.trim()+(ED?" (edit "+today()+")":""));att.kind="dn";}catch(e){return msg("err",tr("The delivery note could not be saved: ","تعذر حفظ مذكرة التسليم: ")+esc(e.message));}}
@@ -5952,6 +5952,34 @@ const cqsAmt=c=>{const Q=(c&&c.quotes)||[],q=Q.find(x=>x.sup===c.sel);if(q)retur
    Monthly inventory, Yearly stock-take, Inventory report. They keep: Home, Warehouse dashboard, GRN, MDS, MRS, Warehouse approvals,
    Stock on hand, Item history, Damaged & write-off, Return to supplier, Blank forms, Search. Store in-charge / assets / logistics unchanged. */
 if(typeof M365_ROLES!=="undefined"&&Array.isArray(M365_ROLES.storekeeper)){const OFF=["assetReg","asset","labels","count","inv","stk","invRep"];M365_ROLES.storekeeper=M365_ROLES.storekeeper.filter(v=>!OFF.includes(v));}
+/* ===================== Update 173: the Hub stamps the supplier delivery note electronically (Azzam, 3 Dec 2026) =====================
+   No physical stamps are used. When a GRN is saved, the attached delivery note (photo or PDF) is turned into a PDF with the
+   electronic RECEIVED stamp, the GRN number, who received it, date/time, the delivery note number and a QR with the GRN number,
+   in the bottom-right corner of the first page. The storekeeper never handles the stamp picture (Update 81 stays intact).
+   Without the stamp (no access to 00 System/stamps.json, or the demo) the file is saved as it is, with a warning. */
+async function hubImgToJpeg(file){const url=URL.createObjectURL(file);try{const img=await new Promise((ok,ko)=>{const i=new Image();i.onload=()=>ok(i);i.onerror=()=>ko(new Error(tr("This picture type cannot be read – use JPG, PNG or PDF.","لا يمكن قراءة نوع الصورة – استخدم JPG أو PNG أو PDF.")));i.src=url;});
+ const k=Math.min(1,2000/Math.max(img.naturalWidth,img.naturalHeight)),c=document.createElement("canvas");c.width=Math.round(img.naturalWidth*k);c.height=Math.round(img.naturalHeight*k);const g=c.getContext("2d");g.fillStyle="#fff";g.fillRect(0,0,c.width,c.height);g.drawImage(img,0,0,c.width,c.height);
+ const b=await new Promise(ok=>c.toBlob(ok,"image/jpeg",0.88));return {bytes:new Uint8Array(await b.arrayBuffer()),w:c.width,h:c.height};}finally{URL.revokeObjectURL(url);}}
+async function hubStampDn(file,docNo,dnNo){
+ if(!window.PDFLib||!window.STAMP_RECEIVED)return null;const L=PDFLib,isPdf=/\.pdf$/i.test(file.name)||file.type==="application/pdf";let pdf,page;
+ if(isPdf){pdf=await L.PDFDocument.load(new Uint8Array(await file.arrayBuffer()),{ignoreEncryption:true});page=pdf.getPage(0);}
+ else{const j=await hubImgToJpeg(file);pdf=await L.PDFDocument.create();const im=await pdf.embedJpg(j.bytes);const s=842/Math.max(j.w,j.h);const W=j.w*s,H=j.h*s;page=pdf.addPage([W,H]);page.drawImage(im,{x:0,y:0,width:W,height:H});}
+ const {width:W,height:H}=page.getSize(),asc=s=>String(s||"").replace(/[^\x20-\x7E]/g,"").trim();
+ const st=window.STAMP_RECEIVED,stImg=/^data:image\/png/.test(st)?await pdf.embedPng(st):await pdf.embedJpg(st);
+ const bw=Math.min(W*0.46,260),pad=bw*0.04,font=await pdf.embedFont(L.StandardFonts.Helvetica),bold=await pdf.embedFont(L.StandardFonts.HelveticaBold),fs=Math.max(6,bw*0.034);
+ const qrSide=bw*0.30,stW=bw-qrSide-pad*3,stH=Math.min(stW*stImg.height/stImg.width,qrSide),lines=[["RECEIVED - "+asc(docNo),bold],["By "+(asc(typeof LOCAL!=="undefined"&&LOCAL.user)||"storekeeper"),font],[new Date().toLocaleString("en-GB",{day:"2-digit",month:"short",year:"numeric",hour:"2-digit",minute:"2-digit"}),font],...(asc(dnNo)?[["Delivery note "+asc(dnNo),font]]:[]),["Checked in MIDU-Team Hub",font]];
+ const bh=pad*2+Math.max(qrSide,stH)+pad+lines.length*fs*1.3,x=W-bw-W*0.03,y=H*0.03;
+ page.drawRectangle({x,y,width:bw,height:bh,color:L.rgb(1,1,1),opacity:0.88,borderColor:L.rgb(0.11,0.15,0.22),borderWidth:0.8});
+ page.drawImage(stImg,{x:x+pad,y:y+bh-pad-stH,width:stW,height:stH});
+ const m=lbQr("MIDU "+asc(docNo)),n=m.length,cell=qrSide/(n+2),qx=x+bw-pad-qrSide,qy=y+bh-pad-qrSide;page.drawRectangle({x:qx,y:qy,width:qrSide,height:qrSide,color:L.rgb(1,1,1)});
+ for(let r=0;r<n;r++)for(let c=0;c<n;c++)if(m[r][c])page.drawRectangle({x:qx+cell*(c+1),y:qy+qrSide-cell*(r+2),width:cell,height:cell,color:L.rgb(0,0,0)});
+ lines.forEach((l,i)=>page.drawText(l[0],{x:x+pad,y:y+bh-pad*2-Math.max(qrSide,stH)-fs*(i+1)*1.3+fs*0.3,size:fs,font:l[1],color:L.rgb(0.11,0.15,0.22)}));
+ const out=await pdf.save();return new File([out],file.name.replace(/\.[^.]+$/,"")+" - stamped.pdf",{type:"application/pdf"});}
+{const S=saveAtt;saveAtt=async function(file,folder,docNo,tag,...r){
+ if(file&&/^stamped delivery note/i.test(String(tag||""))){try{const s=await hubStampDn(file,docNo,String(tag).replace(/^stamped delivery note\s*/i,"").replace(/\s*\(edit.*$/,""));
+  if(s)file=s;else toast("⚠ "+tr("The electronic stamp could not be loaded – the delivery note is saved without it. Ask Logistics for access to MIDU Hub Data › 00 System.","تعذر تحميل الختم الإلكتروني – حُفظت المذكرة بدونه. اطلب من اللوجستيات صلاحية MIDU Hub Data › 00 System."));}
+  catch(e){console.warn("stamp",e);toast("⚠ "+tr("Stamping failed, the file is saved as it is: ","تعذر الختم، حُفظ الملف كما هو: ")+e.message);}}
+ return S.call(this,file,folder,docNo,tag,...r);};}
 </script>
 </body>
 </html>
