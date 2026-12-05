@@ -19,7 +19,7 @@
 <script src="vendor/pdf-lib.min.js" defer></script>
 <script src="vendor/qrcode.js" defer></script>
 <script src="vendor/midu-label-logo.js" defer></script>
-<script src="m365.js?v=202612051900"></script>
+<script src="m365.js?v=202612052000"></script>
 <script src="local.js?v=202612031500"></script>
 <script src="spfolder.js?v=202612021530"></script>
 <style>
@@ -6312,6 +6312,48 @@ const opRead=p=>{const o={},ty=$("#"+p+"Ty"),vis=e=>e&&e.closest(".f").style.dis
 {const B=BIND.asset;BIND.asset=()=>{B();const i=$("#aId");if(!i||$("#aIdShow"))return;i.type="hidden";
   i.insertAdjacentHTML("afterend",`<div id="aIdShow" class="en" style="padding:9px 12px;border:1px solid #d9dee3;border-radius:10px;background:#f1f3f5;color:#6b7280;min-height:38px;box-sizing:border-box"></div>`);
   const sh=()=>{const d=$("#aIdShow"),x=$("#aId");if(d&&x)d.textContent=x.value;};sh();const t=$("#aT");if(t)t.addEventListener("change",()=>setTimeout(sh,0));};}
+/* ===================== Update 188: Asset form – all remaining Power App fields (Azzam, 5 Dec 2026) =====================
+   "New asset" and "Asset register › Edit" now carry every field of the Power App asset form (attachments come later):
+   · always:  Plate No., Quantity, Unit, Asset class, GL account, Useful life (years) – the last three are filled from the
+              asset type and left empty for a rented asset, as in the Power App
+   · purchase: Supplier, PO No., GRN No., Invoice No., PO / invoice No. (old column), Purchasing price, Cost center, Company, Notes
+   · rental (only when Ownership = Rented): Rental company, Rental contract No., Rental start, Rental end, Monthly rent –
+              shown just before the Driver / operator fields of Update 186.
+   Asset fields: plate, qty, unit, cls, gl, life, supplier, poNo, grnNo, invNo, poInv, price, cc, company, notes,
+                 rentCo, rentNo, rentStart, rentEnd, rentAmt.  SharePoint columns are mapped in m365.js.
+   The stored Ownership value stays "Rented" – it is the value used in the SharePoint list and by the Power App rules. */
+const AF=[ /* key, id suffix, label, group (a = always, r = rented only), kind, options */
+ ["plate","Pl",()=>tr("Plate No.","رقم اللوحة"),"a","t",{upper:true}],["qty","Qt",()=>tr("Quantity","الكمية"),"a","n",{}],["unit","Un",()=>tr("Unit","الوحدة"),"a","t",{}],
+ ["cls","Cl",()=>tr("Asset class","فئة الأصل"),"a","t",{}],["gl","Gl",()=>tr("GL account","حساب الأستاذ العام"),"a","t",{}],["life","Lf",()=>tr("Useful life (years)","العمر الافتراضي (سنوات)"),"a","n",{}],
+ ["supplier","Su",()=>tr("Supplier","المورد"),"a","t",{}],["poNo","Po",()=>tr("PO No.","رقم أمر الشراء"),"a","t",{upper:true}],["grnNo","Gr",()=>tr("GRN No.","رقم سند الاستلام"),"a","t",{upper:true}],["invNo","In",()=>tr("Invoice No.","رقم الفاتورة"),"a","t",{}],
+ ["poInv","Pi",()=>tr("PO / invoice No. (old column)","رقم أمر الشراء / الفاتورة (العمود القديم)"),"a","t",{}],["price","Pr",()=>tr("Purchasing price (SAR)","سعر الشراء (ريال)"),"a","n",{}],["cc","Cc",()=>tr("Cost center","مركز التكلفة"),"a","cc",{}],["company","Cm",()=>tr("Company","الشركة"),"a","t",{}],
+ ["notes","No",()=>tr("Notes","ملاحظات"),"a","t",{w:"w2"}],
+ ["rentCo","Rc",()=>tr("Rental company","شركة التأجير"),"r","t",{}],["rentNo","Rn",()=>tr("Rental contract No.","رقم عقد الإيجار"),"r","t",{upper:true}],["rentStart","Rs",()=>tr("Rental start","بداية الإيجار"),"r","d",{}],["rentEnd","Re",()=>tr("Rental end","نهاية الإيجار"),"r","d",{}],["rentAmt","Rm",()=>tr("Monthly rent (SAR)","الإيجار الشهري (ريال)"),"r","n",{}]];
+const afHtml=(p,a,ro)=>{const v=k=>a?(a[k]!=null&&a[k]!==""?String(a[k]):(k==="grnNo"?a.grn||"":"")):({qty:"1",unit:"Pcs",company:"MIDU"}[k]||"");
+ return AF.map(([k,s,l,g,kd,o])=>kd==="cc"?`<div class="f"><label for="${p+s}">${esc(l())}</label><select id="${p+s}" ${ro?"disabled":""}>${typeof ccOpts==="function"?ccOpts(v(k)):""}</select></div>`
+  :fld(p+s,l(),Object.assign({},o,{val:v(k),ro:!!ro,type:kd==="d"?"date":kd==="n"?"number":"text"}))).join("");};
+const afShow=(p,ownId)=>{const r=(($("#"+ownId)||{}).value)==="Rented";AF.forEach(([k,s,l,g])=>{if(g!=="r")return;const e=$("#"+p+s),b=e&&e.closest(".f");if(b)b.style.display=r?"":"none";});};
+const afRead=p=>{const o={};AF.forEach(([k,s,l,g,kd])=>{const e=$("#"+p+s);if(!e||e.closest(".f").style.display==="none")return;let v=e.value.trim();if(e.dataset.upper)v=v.toUpperCase();if(kd==="n"&&v!=="")v=String(+v||0);o[k]=v;});return o;};
+/* asset class / GL / useful life follow the asset type; empty for a rented asset */
+const afType=(p,ty,own)=>{const t=ty||{},r=own==="Rented";[["Cl","cls"],["Gl","gl"],["Lf","life"]].forEach(([s,k])=>{const e=$("#"+p+s);if(e)e.value=r?"":(t[k]!=null?t[k]:"");});};
+const afPut=(p,h)=>{const o=$("#"+p.replace(/f$/,"o")+"Ty"),b=o&&o.closest(".f");if(b){b.insertAdjacentHTML("beforebegin",h);return true;}return false;};
+/* New asset */
+{const V=VIEWS.asset;VIEWS.asset=()=>{const h=V(),m='<div class="f "><label for="aoTy">',i=h.indexOf(m),x=afHtml("af",null);
+   return i>-1?h.slice(0,i)+x+h.slice(i):h.replace(/<\/div>(\s*<div class="btns"><span style="flex:1"><\/span><button class="b p" id="aSave")/,(q,g)=>x+"</div>"+g);};
+ const B=BIND.asset;BIND.asset=()=>{B();const bt=$("#aSave"),ow=$("#aOwn"),ty=$("#aT");if(!bt||!ow||!$("#afPl"))return;
+  const cur=()=>D.assetTypes.find(t=>t.prefix===ty.value),sh=()=>afShow("af","aOwn"),dflt=()=>afType("af",cur(),ow.value);
+  ow.addEventListener("change",()=>{sh();dflt();});ty.addEventListener("change",dflt);sh();dflt();
+  const f=bt.onclick;bt.onclick=function(){const x=afRead("af"),n=D.assets.length,id=$("#aId").value;const r=f.apply(this,arguments);
+   if(D.assets.length>n){const a=D.assets[D.assets.length-1];if(a&&a.id===id){let ch=false;Object.keys(x).forEach(k=>{if(x[k]){a[k]=x[k];ch=true;}});if(ch)persist();}}return r;};};}
+/* Asset register › Edit (also shown, read only, to view-only users) */
+{const B=BIND.assetReg;BIND.assetReg=()=>{B();const ed=$("#arEd");if(!ed)return;
+  const add=()=>{const fg=ed.querySelector(".fg"),ow=$("#eOwn");if(!fg||!ow||$("#efPl")||!AR_SEL)return;const a=D.assets.find(x=>x.id===AR_SEL);if(!a)return;
+   const sv=$("#eSave"),ro=!sv||(typeof arRO==="function"&&arRO()),h=afHtml("ef",a,ro),o=$("#eoTy"),b=o&&o.closest(".f");if(b)b.insertAdjacentHTML("beforebegin",h);else fg.insertAdjacentHTML("beforeend",h);
+   const sh=()=>afShow("ef","eOwn");ow.addEventListener("change",sh);sh();
+   if(ro||!sv)return;const f=sv.onclick,id=a.id;
+   sv.onclick=function(){const x=afRead("ef"),ok=!!$("#eDesc").value.trim();const r=f.apply(this,arguments);if(!ok)return r;
+    const t=D.assets.find(y=>y.id===id);if(t){let ch=false;Object.keys(x).forEach(k=>{const was=t[k]!=null?String(t[k]):"";if(k==="grnNo"&&!was&&x[k]===(t.grn||""))return;if(was!==x[k]){if(x[k])t[k]=x[k];else delete t[k];ch=true;}});if(ch)persist();}return r;};};
+  new MutationObserver(add).observe(ed,{childList:true});add();};}
 </script>
 </body>
 </html>

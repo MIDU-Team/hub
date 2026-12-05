@@ -247,7 +247,11 @@ function assetRead(f) {
     cust: e ? e.iqama || e.no : empNo, custName: f.field_10 || "", loc: f.field_9 || "", wh: whOfLoc(f.field_9), status: f.field_11 || "",
     oldId: f.field_14 || "", pdate: String(f.PurchaseDate || "").slice(0, 10), warranty: String(f.WarrantyExpiry || "").slice(0, 10), mobile: f.Mobile || "",
     opType: f.OperatorType || "", opName: f.OperatorName || "", opIqama: f.OperatorIqama || "", opLic: f.OperatorLicense || "", opMobile: f.OperatorMobile || "", opCo: f.OperatorCompany || "",
-    op2Name: f.Operator2Name || "", op2Iqama: f.Operator2Iqama || "", op2Mobile: f.Operator2Mobile || ""
+    op2Name: f.Operator2Name || "", op2Iqama: f.Operator2Iqama || "", op2Mobile: f.Operator2Mobile || "",
+    plate: f.PlateNo || "", qty: f.field_15 != null ? String(f.field_15) : "", unit: f.field_16 || "", cls: f.field_2 || "", gl: f.field_3 || "", life: f.field_12 != null ? String(f.field_12) : "",
+    supplier: f.Supplier || "", poNo: f.PONo || "", grnNo: f.GRNNo || "", invNo: f.InvoiceNo || "", poInv: f.field_8 || "", price: f.PurchasingPrice != null ? String(f.PurchasingPrice) : "",
+    cc: f.CostCenter || "", company: f.Company || "", notes: f.field_13 || "",
+    rentCo: f.RentalCompany || "", rentNo: f.RentalContractNo || "", rentStart: String(f.RentalStart || "").slice(0, 10), rentEnd: String(f.RentalEnd || "").slice(0, 10), rentAmt: f.MonthlyRent != null ? String(f.MonthlyRent) : ""
   };
 }
 function assetWrite(rec, old) {
@@ -276,6 +280,19 @@ function assetWrite(rec, old) {
   if (ch("opType") && (old || rec.opType)) { const v = pick("OperatorType", rec.opType); if (v !== undefined) out.OperatorType = v; }   // Update 186: operator details on rented assets
   [["opName", "OperatorName"], ["opIqama", "OperatorIqama"], ["opLic", "OperatorLicense"], ["opMobile", "OperatorMobile"], ["opCo", "OperatorCompany"], ["op2Name", "Operator2Name"], ["op2Iqama", "Operator2Iqama"], ["op2Mobile", "Operator2Mobile"]]
     .forEach(([k, c]) => { if (ch(k) && (old || rec[k])) out[c] = rec[k] || ""; });
+  // Update 188: the remaining Power App asset fields (t = text, n = number, d = date, c = choice)
+  [["plate", "PlateNo", "t"], ["qty", "field_15", "n"], ["unit", "field_16", "c"], ["cls", "field_2", "t"], ["gl", "field_3", "t"], ["life", "field_12", "n"],
+   ["supplier", "Supplier", "t"], ["poNo", "PONo", "t"], ["grnNo", "GRNNo", "t"], ["invNo", "InvoiceNo", "t"], ["poInv", "field_8", "t"], ["price", "PurchasingPrice", "n"],
+   ["cc", "CostCenter", "c"], ["company", "Company", "c"], ["notes", "field_13", "t"],
+   ["rentCo", "RentalCompany", "t"], ["rentNo", "RentalContractNo", "t"], ["rentStart", "RentalStart", "d"], ["rentEnd", "RentalEnd", "d"], ["rentAmt", "MonthlyRent", "n"]]
+    .forEach(([k, c, kd]) => {
+      if (!ch(k) || !(old || rec[k])) return;
+      const v = rec[k];
+      if (kd === "n") out[c] = v === "" || v == null ? null : +v;
+      else if (kd === "d") out[c] = iso12(v);
+      else if (kd === "c") { const x = pick(c, v); if (x !== undefined) out[c] = x; }
+      else out[c] = v || "";
+    });
   if (ch("loc")) { const v = pick("field_9", rec.loc); if (v !== undefined) out.field_9 = v; }
   if (ch("cust")) {
     const e = rec.cust ? emp(rec.cust) : null;
