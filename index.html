@@ -1729,7 +1729,7 @@ VIEWS.dashWH=()=>{const W=dsWhFig(),m=month(),md=dsMonthDays(m).filter(x=>x<=tod
  const rec=D.docs.filter(d=>!d.cancelled&&whIn(d.wh,site())).slice().sort((a,b)=>(b.date||"").localeCompare(a.date||"")||(b.no||"").localeCompare(a.no||"")).slice(0,10);
  return dsHead(tr("Warehouse","المستودع"),`${monthName(m)} · ${W.docsM.length} documents this month, ${W.today} today.`)+
  dsActions([["grn","Receive (GRN)","⬇","#1E9E6A"],["mds","Issue (MDS)","⬆","#2F6FDE"],["mrs","Return (MRS)","↩","#138A8A"],["stock","Stock on hand","▤","#1E9E6A"],["count","Stock count","☑","#D9961A"],["forms","Blank forms","🖨","#2C3B57"]])+
- `<div class="udg4">${dsTile(int(W.as.length),"Assets registered",`${int(W.inUse)} in use · ${int(W.inStock)} in stock`,dsCan("assetReg")?"assetReg":"")}${dsTile(int(W.stock.length),"Stock lines",`${D.items.length} item codes`)}${dsTile(W.low.length,"Items below minimum",W.low.length?"Reorder needed":"All above minimum","",W.low.length)}${dsTile(W.docsM.length,"Documents this month",`${cnt("GRN")} received · ${cnt("MDS")} issued · ${cnt("MRS")} returned`)}</div>
+ `<div class="udg4" style="grid-template-columns:repeat(3,minmax(0,1fr))">${dsTile(int(W.stock.length),"Stock lines",`${D.items.length} item codes`)}${dsTile(W.low.length,"Items below minimum",W.low.length?"Reorder needed":"All above minimum","",W.low.length)}${dsTile(W.docsM.length,"Documents this month",`${cnt("GRN")} received · ${cnt("MDS")} issued · ${cnt("MRS")} returned`)}</div>
  <div class="udg2">${udCard("Documents per day","Receipts, issues and returns saved this month.",udStack(md,[{k:"GRN",lab:"Received (GRN)",col:"#1E9E6A"},{k:"MDS",lab:"Issued (MDS)",col:"#2F6FDE"},{k:"MRS",lab:"Returned (MRS)",col:"#138A8A"}],(x,k)=>W.docsM.filter(d=>d.date===x&&d.type===k).length,{leg:1}))}
  ${udCard("Items below minimum","Stock on hand compared with the minimum level.",dsTable([["Code"],["Description"],["On hand",1],["Minimum",1]],W.low.slice(0,12).map(i=>`<tr><td>${esc(i.code)}</td><td>${esc(i.desc||"")}</td><td class="n" style="color:#C0392B"><b>${int(totalStock(i.code))}</b></td><td class="n">${int(i.min)}</td></tr>`),"No item is below its minimum."))}</div>
  <div class="udg2">${udCard("Assets by status","Status from the asset register (holder set = In Use).",udHbar(Object.keys(byS).sort((a,b)=>byS[b]-byS[a]).map(s=>({lab:s,v:byS[s],col:SC[s]||"#5B6876"})),"assets"))}
@@ -6870,6 +6870,7 @@ async function paPdf(html,name,dir,date){try{if(typeof html2pdf==="undefined")th
    clearance sheets with their PDFs, signed copies, asset files and labels are in "08 Assets Management" (local.js: AREAS.am,
    assets.json + adocs.json; areaFix opens paths stored with the old folder name). The dashboard is titled "Warehouse". */
 /* ===== Update 204: warehouse dashboard no longer shows the asset buttons (New asset, Asset register, Print asset labels) – they are in Assets Management (Azzam, 5 Dec 2026) ===== */
+/* ===== Update 205: warehouse dashboard no longer shows the "Assets registered" tile (Azzam, 5 Dec 2026) ===== */
 </script>
 </body>
 </html>
