@@ -6218,6 +6218,32 @@ envPackPdf=async function(m,wk){const btn=$("#rpPEdn");if(btn)btn.disabled=true;
   if(skip.length)msg("err",tr("These delivery notes could not be read and are not in the PDF:","تعذّر قراءة سندات التسليم التالية ولم تُضمَّن:")+" "+skip.map(x=>esc(x.date+" "+x.cat+(x.no?" DN "+x.no:""))).join(", "));}
  catch(e){msg("err",esc(e.message||String(e)));}
  if(btn)btn.disabled=false;};
+/* ===================== Update 184: Environment report + delivery notes – choose the week first (Azzam, 5 Dec 2026) =====================
+   The button opens a small window: pick the month and the week (each week shows its readings days and delivery notes),
+   then "Download PDF". It opens on the latest week that has readings or delivery notes; "All weeks of the month" is still offered. */
+function envWeekOpts(m){const f=m+"-01",l=upD(m,upDays(m)),o=[];let i=1;
+ for(let st=wkStart(f);st<=l;st=addDays(st,7),i++){const P=envPeriod(m,st);
+  const days=new Set((D.ut||[]).filter(u=>ENV_CATS.includes(u.type)&&u.date>=P.s&&u.date<=P.e&&!u.cleared&&(+u.qty||0)>0).map(u=>u.date)).size,
+   dn=(D.udn||[]).filter(x=>!x.deleted&&ENV_CATS.includes(x.cat)&&x.date>=P.s&&x.date<=P.e).length;
+  o.push({v:st,lab:`Week ${i} (${dm(P.s)} → ${dm(P.e)}) · ${days} ${tr("days with readings","أيام بها قراءات")} · ${dn} ${tr("delivery notes","سندات تسليم")}`,has:days||dn});}
+ return o;}
+function envPick(){const old=$("#envPickOv");if(old)old.remove();
+ const ms=[...new Set(utMonths().concat((D.udn||[]).filter(x=>!x.deleted).map(x=>String(x.date).slice(0,7))))].filter(Boolean).sort().reverse();
+ const cur=($("#rpM")||{}).value||ms[0]||month();
+ document.body.insertAdjacentHTML("beforeend",`<div id="envPickOv" style="position:fixed;inset:0;background:rgba(17,24,39,.45);z-index:9999;display:flex;align-items:center;justify-content:center">
+ <div class="card" style="background:#fff;max-width:560px;width:92%;margin:0;padding:18px 20px;border-radius:12px">
+ <h2 style="margin:0 0 4px">📎 ${tr("Environment report + delivery notes","تقرير البيئة + سندات التسليم")}</h2>
+ <p class="hint" style="margin:0 0 12px">${tr("Choose the week to send to the Environment manager. The PDF has the week's report, then its delivery notes.","اختر الأسبوع المراد إرساله لمدير البيئة. يحتوي الملف على تقرير الأسبوع ثم سندات التسليم الخاصة به.")}</p>
+ <div class="f"><label for="envPM">${tr("Month","الشهر")}</label><select id="envPM">${ms.map(x=>`<option value="${x}"${x===cur?" selected":""}>${monthName(x)}</option>`).join("")}</select></div>
+ <div class="f" style="margin-top:10px"><label for="envPW">${tr("Week","الأسبوع")}</label><select id="envPW"></select></div>
+ <div class="btns" style="margin-top:16px;justify-content:flex-end"><button class="b l sm" id="envPX">${tr("Cancel","إلغاء")}</button><button class="b sm" style="background:#0F766E" id="envPGo">⬇ ${tr("Download PDF","تنزيل PDF")}</button></div></div></div>`);
+ const fill=()=>{const m=$("#envPM").value,o=envWeekOpts(m),t=today(),def=(o.filter(w=>w.has&&w.v<=t).pop()||o.filter(w=>w.has).pop()||o[0]||{}).v;
+  $("#envPW").innerHTML=o.map(w=>`<option value="${w.v}"${w.v===def?" selected":""}>${esc(w.lab)}</option>`).join("")+`<option value="all">${tr("All weeks of the month (week by week)","كل أسابيع الشهر (أسبوعاً بأسبوع)")}</option>`;};
+ fill();$("#envPM").onchange=fill;
+ const close=()=>{const x=$("#envPickOv");if(x)x.remove();};
+ $("#envPX").onclick=close;$("#envPickOv").onclick=e=>{if(e.target.id==="envPickOv")close();};
+ $("#envPGo").onclick=()=>{const m=$("#envPM").value,w=$("#envPW").value;close();envPackPdf(m,w);};}
+{const E0=envBtns;envBtns=function(){E0();const b=$("#rpPEdn");if(b)b.onclick=envPick;};}
 </script>
 </body>
 </html>
