@@ -6596,6 +6596,35 @@ BIND.clr=()=>{const L=clrList();document.querySelectorAll("[data-clo]").forEach(
    if(!CLR.no){const base="CLR-"+today().replace(/-/g,"")+"-"+(c.iqama||"").replace(/[^A-Za-z0-9]/g,"");let no=c.iqama?base:base+"01",i=1;while(D.docs.some(d=>d.no===no))no=base+(c.iqama?"-":"")+String(++i).padStart(2,"0");CLR.no=no;}c.no=CLR.no;
    const ix=D.docs.findIndex(d=>d.no===c.no);if(ix>-1)D.docs[ix]=c;else D.docs.push(c);persist();render();openModal("Clearance "+c.no,clrDoc(c),c.no);};prev();};
  se.onchange=()=>{CLR={k:se.value,id:(clrHolders().find(h=>h.k===se.value)||{}).id||"",ret:{},mat:"",txt:"",no:""};$("#clId").value=CLR.id;body();};$("#clId").oninput=()=>{CLR.id=$("#clId").value;const p=$("#clPrev");if(p){const c=clrBuild();p.innerHTML=c?clrDoc(c):"";}};body();};
+/* ===================== Update 196: Signed copies on handover and clearance sheets, shown on the asset (Azzam, 5 Dec 2026) =====================
+   · Asset handover sheets and Clearance sheets lists: column "Signed copy" – attach the scan / photo of the sheet signed by
+     the employee (PDF or image, several allowed) and open it again. Files go to
+     01 Warehouse & Assets/Signed copies/Handover sheets/<yyyy-mm> and …/Clearance sheets/<yyyy-mm>.
+     Stored on the document: sgAtt = [{name,path,at,by}] (separate from att, the signed MDS itself).
+   · Asset register › Edit: new box "Handover and clearance sheets of this asset" – every sheet that carries the asset,
+     with Open and its signed copies, so the signed paper is found from the asset. */
+const SGC_DIR={AHS:"01 Warehouse & Assets/Signed copies/Handover sheets",CLR:"01 Warehouse & Assets/Signed copies/Clearance sheets"};
+const sgcKind=d=>d.type==="CLR"?"CLR":"AHS",sgcNo=d=>d.type==="CLR"?d.no:(typeof ahlNo==="function"?ahlNo(d):d.no);
+const sgcHtml=(d,ro)=>{const A=d.sgAtt||[];return `<span data-sgc="${esc(d.no)}" style="display:inline-flex;flex-wrap:wrap;gap:4px;align-items:center">${A.map((a,i)=>`<button class="b sm" data-sgv="${esc(d.no)}|${i}" title="${esc(a.name||"")}">📎 ${tr("Signed","موقّع")}${A.length>1?" "+(i+1):""}</button>`).join("")}${ro||d.cancelled?(A.length?"":`<span class="hint">—</span>`):`<label class="b l sm" style="cursor:pointer;margin:0">${A.length?"＋":"⬆ "+tr("Attach signed copy","إرفاق النسخة الموقعة")}<input type="file" data-sgu="${esc(d.no)}" accept=".pdf,.jpg,.jpeg,.png,image/*" style="display:none"></label>`}</span>`;};
+document.addEventListener("click",ev=>{const b=ev.target&&ev.target.closest&&ev.target.closest("[data-sgv]");if(!b)return;const [no,i]=b.dataset.sgv.split("|"),d=D.docs.find(x=>x.no===no);if(d)openAtt((d.sgAtt||[])[+i]);});
+document.addEventListener("change",async ev=>{const f=ev.target;if(!f||!f.dataset||!f.dataset.sgu||!f.files||!f.files[0])return;const d=D.docs.find(x=>x.no===f.dataset.sgu);if(!d)return;const k=sgcKind(d),n=(d.sgAtt||[]).length;
+ try{const a=await saveAtt(f.files[0],SGC_DIR[k]+"/"+String(d.date||today()).slice(0,7),sgcNo(d),"signed"+(n?" "+(n+1):""));if(!a)return;d.sgAtt=(d.sgAtt||[]).concat(a);persist();
+  document.querySelectorAll("[data-sgc]").forEach(s=>{if(s.dataset.sgc===d.no)s.outerHTML=sgcHtml(d,arRO());});toast("✔ "+tr("Signed copy attached","تم إرفاق النسخة الموقعة")+" · "+sgcNo(d));}
+ catch(e){toast("✖ "+(e.message||e));}});
+/* lists: add the "Signed copy" column */
+const sgcCol=(tabSel,list,noCol)=>{const tb=document.querySelector(tabSel);if(!tb||!tb.rows.length||tb.dataset.sgc)return;const L=list();if(!L.length)return;tb.dataset.sgc="1";
+ [...tb.rows].forEach((r,i)=>{const last=r.cells[r.cells.length-1];if(!last||r.cells.length<3)return;const c=document.createElement(i===0?"th":"td");
+  if(i===0)c.textContent=tr("Signed copy","النسخة الموقعة");else{const no=(r.cells[noCol]||{}).textContent.trim(),d=L.find(x=>sgcNo(x)===no);if(d)c.innerHTML=sgcHtml(d,arRO());}r.insertBefore(c,last);});};
+{const B=BIND.ahsList;BIND.ahsList=()=>{B();const tb=$("#ahlTab");if(!tb)return;const run=()=>{delete tb.dataset.sgc;sgcCol("#ahlTab",ahlDocs,0);};run();new MutationObserver(()=>{if(!tb.querySelector("[data-sgc]")&&!tb.dataset.sgcBusy){tb.dataset.sgcBusy="1";run();delete tb.dataset.sgcBusy;}}).observe(tb,{childList:true});};}
+{const B=BIND.clr;BIND.clr=()=>{B();const t=[...document.querySelectorAll("#main table.t")].find(x=>x.querySelector("[data-clo]"));if(t){t.id="clrTab";sgcCol("#clrTab",clrList,0);}};}
+/* Asset register › Edit: the sheets of this asset */
+const sgcOfAsset=id=>D.docs.filter(d=>(d.type==="CLR"&&(d.rows||[]).some(r=>r.asset===id))||((d.type==="AHS"||d.type==="MDS")&&(d.lines||[]).some(l=>l.asset===id))).sort((a,b)=>String(b.date||"").localeCompare(String(a.date||""))||String(b.no).localeCompare(String(a.no)));
+{const B=BIND.assetReg;BIND.assetReg=()=>{B();const ed=$("#arEd");if(!ed)return;
+  const add=()=>{if(!AR_SEL||$("#sgcBox")||!ed.querySelector(".card"))return;const L=sgcOfAsset(AR_SEL);
+   ed.insertAdjacentHTML("beforeend",`<div class="card" id="sgcBox"><h2>${tr("Handover and clearance sheets of this asset","نماذج التسليم وإخلاء الطرف لهذا الأصل")} (${L.length})</h2>${L.length?`<table class="t"><tr><th>${tr("Sheet","النموذج")}</th><th>${tr("Sheet No.","رقم النموذج")}</th><th>${tr("Date","التاريخ")}</th><th>${tr("Employee","الموظف")}</th><th>${tr("Signed copy","النسخة الموقعة")}</th><th></th></tr>
+    ${L.map((d,i)=>`<tr${d.cancelled?' style="opacity:.55"':""}><td>${d.type==="CLR"?tag(tr("Clearance","إخلاء طرف"),"a"):tag(tr("Handover","تسليم"),"b")}</td><td class="en"><b>${esc(sgcNo(d))}</b></td><td class="en">${esc(afD(d.date))}</td><td>${esc(d.party||"")}</td><td>${sgcHtml(d,arRO())}</td><td><button class="b sm" data-sgo="${i}">${tr("Open","فتح")}</button></td></tr>`).join("")}</table>`:`<p class="hint">${tr("No sheets yet for this asset.","لا توجد نماذج لهذا الأصل بعد.")}</p>`}</div>`);
+   ed.querySelectorAll("[data-sgo]").forEach(b=>b.onclick=()=>{const d=L[+b.dataset.sgo];if(d.type==="CLR")openModal("Clearance "+d.no,clrDoc(d),d.no);else openModal("Handover "+sgcNo(d),ahsForm(d),"AHS "+sgcNo(d));});};
+  new MutationObserver(add).observe(ed,{childList:true});add();};}
 </script>
 </body>
 </html>
