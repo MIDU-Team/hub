@@ -6662,6 +6662,24 @@ async function scanOpen(){scanClose();document.body.insertAdjacentHTML("beforeen
 {const B=BIND.asset;BIND.asset=()=>{B();if(SCAN_NEW&&$("#aSn")){$("#aSn").value=SCAN_NEW;SCAN_NEW="";msg("ok",tr("Scanned code put in Serial No. Complete the rest and save.","وُضع الرمز الممسوح في الرقم التسلسلي. أكمل البيانات واحفظ."));}};}
 /* leaving the page while the camera is on */
 window.addEventListener("hashchange",()=>{if($("#scOv")&&view!=="assetReg")scanClose();});
+/* ===================== Update 198: Photos and files attached to an asset (Azzam, 5 Dec 2026) =====================
+   Step 5 of moving Assets Management off the Power App (its "Attachments" box). Asset register › Edit: box
+   "Photos and files of this asset" – add photos, invoices, warranty cards, Istimara copies … (several at once), open them,
+   remove one from the list. Files go to 01 Warehouse & Assets/Asset files/<Asset ID>/ in MIDU Hub Data.
+   Stored on the asset: files = [{name,path,at,by}]. Removing only takes the file off the asset; the file stays in the folder. */
+const AFL_DIR="01 Warehouse & Assets/Asset files";
+const aflHtml=(a,ro)=>{const F=a.files||[];return `<h2>${tr("Photos and files of this asset","صور وملفات هذا الأصل")} (${F.length})</h2>${F.length?`<div style="display:flex;flex-wrap:wrap;gap:8px;margin-bottom:10px">${F.map((f,i)=>`<span style="display:inline-flex;align-items:center;gap:4px;border:1px solid #e5e7eb;border-radius:8px;padding:3px 6px"><button class="b sm" data-aflv="${i}" title="${esc((f.at||"")+" "+(f.by||""))}">${/\.(jpe?g|png|gif|webp|heic)$/i.test(f.name||"")?"🖼":"📎"} ${esc(f.name||"file")}</button>${ro?"":`<button class="b r sm" data-aflx="${i}" title="${tr("Remove from this asset","إزالة من هذا الأصل")}">✕</button>`}</span>`).join("")}</div>`:`<p class="hint">${tr("Nothing attached yet.","لا يوجد مرفقات بعد.")}</p>`}
+ ${ro?"":`<label class="b l" style="cursor:pointer">⬆ ${tr("Add photos / files","إضافة صور / ملفات")}<input type="file" id="aflIn" multiple accept=".pdf,.jpg,.jpeg,.png,.heic,.webp,.xlsx,.docx,image/*" style="display:none"></label> <span class="hint" id="aflSt"></span>`}`;};
+{const B=BIND.assetReg;BIND.assetReg=()=>{B();const ed=$("#arEd");if(!ed)return;
+  const bind=(a,ro)=>{const bx=$("#aflBox");if(!bx)return;bx.innerHTML=aflHtml(a,ro);
+   bx.querySelectorAll("[data-aflv]").forEach(b=>b.onclick=()=>openAtt((a.files||[])[+b.dataset.aflv]));
+   bx.querySelectorAll("[data-aflx]").forEach(b=>b.onclick=()=>{const f=(a.files||[])[+b.dataset.aflx];if(!f||!confirm(tr("Remove this file from the asset? (The file itself stays in the folder.)","إزالة هذا الملف من الأصل؟ (يبقى الملف نفسه في المجلد.)")+"\n"+f.name))return;a.files.splice(+b.dataset.aflx,1);if(!a.files.length)delete a.files;persist();bind(a,ro);});
+   const inp=$("#aflIn");if(inp)inp.onchange=async()=>{const L=[...inp.files];if(!L.length)return;let n=0;const st=$("#aflSt");
+    for(const f of L){try{if(st)st.textContent=tr("Saving","جارٍ الحفظ")+" "+(n+1)+" / "+L.length+"…";const base=f.name.replace(/\.[^.]+$/,"").replace(/[\\/:*?"<>|#%]/g," ").trim().slice(0,60)||"file",used=(a.files||[]).map(x=>x.name);let tg=base,i=1;const ext=(f.name.split(".").pop()||"").toLowerCase();while(used.includes(`${a.id} - ${tg}.${ext}`))tg=base+" "+(++i);
+      const r=await saveAtt(f,AFL_DIR+"/"+a.id,a.id,tg);if(r){a.files=(a.files||[]).concat(r);n++;}}catch(e){toast("✖ "+f.name+": "+(e.message||e));}}
+    if(n){persist();toast("✔ "+n+" "+tr("file(s) attached to","ملف أُرفق بـ")+" "+a.id);}bind(a,ro);};};
+  const add=()=>{if(!AR_SEL||$("#aflBox")||!ed.querySelector(".card"))return;const a=D.assets.find(x=>x.id===AR_SEL);if(!a)return;const first=ed.querySelector(".card");first.insertAdjacentHTML("afterend",`<div class="card" id="aflBox"></div>`);bind(a,arRO());};
+  new MutationObserver(add).observe(ed,{childList:true});add();};}
 </script>
 </body>
 </html>
