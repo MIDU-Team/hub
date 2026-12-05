@@ -19,7 +19,7 @@
 <script src="vendor/pdf-lib.min.js" defer></script>
 <script src="vendor/qrcode.js" defer></script>
 <script src="vendor/midu-label-logo.js" defer></script>
-<script src="m365.js?v=202612051800"></script>
+<script src="m365.js?v=202612051900"></script>
 <script src="local.js?v=202612031500"></script>
 <script src="spfolder.js?v=202612021530"></script>
 <style>
@@ -6267,6 +6267,44 @@ const axWarn=w=>{if(!w)return "";const t=today();if(w<t)return `<div class="bann
    sv.onclick=function(){const x=axRead("ex"),ok=!!$("#eDesc").value.trim();const r=f.apply(this,arguments);if(!ok)return r;
     const t=D.assets.find(y=>y.id===id);if(t){let ch=false;Object.keys(x).forEach(k=>{if((t[k]||"")!==x[k]){if(x[k])t[k]=x[k];else delete t[k];ch=true;}});if(ch)persist();
      const w=$("#axWarn");if(w)w.remove();const g=ed.querySelector(".fg");if(g)g.insertAdjacentHTML("afterend",axWarn(t.warranty));}return r;};};
+  new MutationObserver(add).observe(ed,{childList:true});add();};}
+/* ===================== Update 186: Assets Management section + operator details on rented assets (Azzam, 5 Dec 2026) =====================
+   1. Side menu: asset screens (New asset, Asset register, Print asset labels) move out of "Warehouse & Assets" into their
+      own section "Assets Management", placed right after the section now called "Warehouse". View ids and roles are unchanged.
+   2. Step 1 of moving off the Power App: on a RENTED asset, "New asset" and "Asset register › Edit" show Driver / Operator.
+      Operator fields appear unless the choice is empty or "Without driver / operator"; technician fields only for
+      "With driver + technician" (same rules as the Power App).
+      Asset fields: opType, opName, opIqama, opLic, opMobile, opCo, op2Name, op2Iqama, op2Mobile.
+      SharePoint columns (m365.js): OperatorType, OperatorName, OperatorIqama, OperatorLicense, OperatorMobile, OperatorCompany,
+      Operator2Name, Operator2Iqama, Operator2Mobile. */
+{const N0=NAV;NAV=()=>{const n=N0();if(n.some(x=>x.length===1&&x.ax))return n;const ids=["asset","assetReg","labels"],mv=[];
+  ids.forEach(id=>{const i=n.findIndex(x=>x[1]===id);if(i>-1)mv.push(n.splice(i,1)[0]);});if(!mv.length)return n;
+  const d=n.findIndex(x=>x[1]==="dashWH");let h=-1;for(let i=d;i>=0;i--)if(n[i].length===1){h=i;break;}
+  if(h>-1)n[h]=[tr("Warehouse","المستودع")];let e=n.length;for(let i=h+1;i<n.length;i++)if(n[i].length===1){e=i;break;}
+  const hd=[tr("Assets Management","إدارة الأصول")];hd.ax=1;n.splice(h>-1?e:n.length,0,hd,...mv);return n;};}
+const OP_T=[["",()=>"—"],["Without driver / operator",()=>tr("Without driver / operator","بدون سائق / مشغل")],["With driver / operator",()=>tr("With driver / operator","مع سائق / مشغل")],["With driver + technician",()=>tr("With driver + technician","مع سائق + فني")]];
+const OP_F=[["opName","Nm",()=>tr("Operator name","اسم المشغل"),"o",{}],["opIqama","Iq",()=>tr("Operator Iqama No.","رقم إقامة المشغل"),"o",{}],["opLic","Lc",()=>tr("Operator licence / cert No.","رقم رخصة / شهادة المشغل"),"o",{upper:true}],["opMobile","Mb",()=>tr("Operator mobile","جوال المشغل"),"o",{ph:"05…"}],["opCo","Co",()=>tr("Operator company","شركة المشغل"),"o",{}],
+ ["op2Name","Tn",()=>tr("Technician name","اسم الفني"),"t",{}],["op2Iqama","Ti",()=>tr("Technician Iqama No.","رقم إقامة الفني"),"t",{}],["op2Mobile","Tm",()=>tr("Technician mobile","جوال الفني"),"t",{ph:"05…"}]];
+const opHtml=(p,a,ro)=>sel(p+"Ty",tr("Driver / operator","السائق / المشغل"),OP_T.map(([v,l])=>[v,l()]),{val:(a&&a.opType)||""})+OP_F.map(([k,s,l,g,o])=>fld(p+s,l(),Object.assign({},o,{val:(a&&a[k])||"",ro:!!ro}))).join("");
+const opShow=(p,ownId)=>{const ty=$("#"+p+"Ty");if(!ty)return;const rented=(($("#"+ownId)||{}).value)==="Rented",v=ty.value,box=e=>e&&e.closest(".f");
+ box(ty).style.display=rented?"":"none";OP_F.forEach(([k,s,l,g])=>{const b=box($("#"+p+s));if(b)b.style.display=rented&&(g==="o"?(v&&v!=="Without driver / operator"):v==="With driver + technician")?"":"none";});};
+const opNum=v=>v.replace(/[٠-٩]/g,d=>"٠١٢٣٤٥٦٧٨٩".indexOf(d)).replace(/[^\d+]/g,"");
+/* reads only what is on screen: a hidden field keeps its saved value */
+const opRead=p=>{const o={},ty=$("#"+p+"Ty"),vis=e=>e&&e.closest(".f").style.display!=="none";if(!vis(ty))return o;o.opType=ty.value;
+ OP_F.forEach(([k,s])=>{const e=$("#"+p+s);if(!vis(e))return;let v=e.value.trim();if(/Mobile|Iqama/.test(k))v=opNum(v);if(k==="opLic")v=v.toUpperCase();o[k]=v;});return o;};
+/* New asset */
+{const V=VIEWS.asset;VIEWS.asset=()=>V().replace(/<\/div>(\s*<div class="btns"><span style="flex:1"><\/span><button class="b p" id="aSave")/,(m,g)=>opHtml("ao",null)+"</div>"+g);
+ const B=BIND.asset;BIND.asset=()=>{B();const bt=$("#aSave"),ow=$("#aOwn");if(!bt||!ow||!$("#aoTy"))return;const sh=()=>opShow("ao","aOwn");ow.addEventListener("change",sh);$("#aoTy").addEventListener("change",sh);sh();
+  const f=bt.onclick;bt.onclick=function(){const x=opRead("ao"),n=D.assets.length,id=$("#aId").value;const r=f.apply(this,arguments);
+   if(D.assets.length>n){const a=D.assets[D.assets.length-1];if(a&&a.id===id){let ch=false;Object.keys(x).forEach(k=>{if(x[k]){a[k]=x[k];ch=true;}});if(ch)persist();}}return r;};};}
+/* Asset register › Edit (also shown, read only, to view-only users) */
+{const B=BIND.assetReg;BIND.assetReg=()=>{B();const ed=$("#arEd");if(!ed)return;
+  const add=()=>{const fg=ed.querySelector(".fg"),ow=$("#eOwn");if(!fg||!ow||$("#eoTy")||!AR_SEL)return;const a=D.assets.find(x=>x.id===AR_SEL);if(!a)return;
+   const sv=$("#eSave"),ro=!sv||(typeof arRO==="function"&&arRO());fg.insertAdjacentHTML("beforeend",opHtml("eo",a,ro));if(ro)$("#eoTy").disabled=true;
+   const sh=()=>opShow("eo","eOwn");ow.addEventListener("change",sh);$("#eoTy").addEventListener("change",sh);sh();
+   if(ro||!sv)return;const f=sv.onclick,id=a.id;
+   sv.onclick=function(){const x=opRead("eo"),ok=!!$("#eDesc").value.trim();const r=f.apply(this,arguments);if(!ok)return r;
+    const t=D.assets.find(y=>y.id===id);if(t){let ch=false;Object.keys(x).forEach(k=>{if((t[k]||"")!==x[k]){if(x[k])t[k]=x[k];else delete t[k];ch=true;}});if(ch)persist();}return r;};};
   new MutationObserver(add).observe(ed,{childList:true});add();};}
 </script>
 </body>
