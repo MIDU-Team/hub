@@ -6137,6 +6137,58 @@ BIND.utRep=()=>{UD_OLD_BIND();
  document.querySelectorAll(".udtabs button").forEach(b=>b.onclick=()=>{UD.tab=b.dataset.tab;draw();});
  $("#rpM").addEventListener("change",()=>{UD.from="";UD.to="";draw();});draw();
  if(typeof udnWkDraw==="function")udnWkDraw();if(typeof sicDraw==="function")sicDraw();};
+/* ===================== Update 182: Environment weekly report shows the delivery notes (Azzam, 5 Dec 2026) =====================
+   - "Delivery note numbers / Remarks" now lists the numbers attached under Daily readings › 📎 Delivery notes (Update 135)
+     as well as the Ticket / reference typed in the reading rows (cleared readings are left out).
+   - The Environment report follows the week picked in the list (Week 1, 2 …); "All weeks" prints the whole month as before.
+   - New button "Environment report + delivery notes (PDF)": one PDF with the report, then every delivery-note file
+     (PDF pages and photos) of the same week(s) for potable water, sewage, drinking water (labour) and ice, in date order. */
+const ENV_CATS=["Potable water","Sewage","Drinking water (labour)","Ice cubes"];
+function envDnNos(d0,d1,t){const a=(D.udn||[]).filter(x=>!x.deleted&&x.cat===t&&x.date>=d0&&x.date<=d1).sort((x,y)=>x.date<y.date?-1:x.date>y.date?1:0).map(x=>x.no),
+ r=(D.ut||[]).filter(u=>u.type===t&&u.date>=d0&&u.date<=d1&&!u.cleared&&u.ref).sort((x,y)=>x.date<y.date?-1:x.date>y.date?1:0).map(u=>u.ref);
+ return [...new Set(a.concat(r).map(v=>String(v||"").trim()).filter(Boolean))];}
+weeklyHtml=function(m,kind,wk){const env=kind==="env";const R=env?["Potable water","Sewage","Drinking water (labour)","Ice cubes"].map(t=>UT_WK_ROWS.find(r=>r[0]===t)):UT_WK_ROWS;
+ const first=m+"-01",last=upD(m,upDays(m)),W=[];for(let st=wkStart(first);st<=last;st=addDays(st,7))W.push(st);const WS=wk&&wk!=="all"?W.filter(s=>s===wk):W;
+ const dn=ds=>{const d=new Date(ds+"T12:00:00Z");return ["Sun","Mon","Tue","Wed","Thu","Fri","Sat"][d.getUTCDay()]+" "+String(d.getUTCDate()).padStart(2,"0")+"-"+["Jan","Feb","Mar","Apr","May","Jun","Jul","Aug","Sep","Oct","Nov","Dec"][d.getUTCMonth()];};
+ const MN=upMon(m).split("-")[0].toUpperCase()+" "+m.slice(0,4),bar=env?"#138A8A":UP_NAVY;
+ const hdr=`<div style="background:${UP_NAVY};color:#fff;font-weight:700;font-size:13px;padding:5px 6px">${env?"WEEKLY REPORT TO ENVIRONMENT DEPARTMENT – UTILITIES CONSUMPTION":"WEEKLY REPORT – UTILITIES BACK CHARGE (CONCRETE)"}</div>
+ <table style="font-size:9.5px;font-weight:700;margin:4px 0 14px;border-collapse:collapse">${[["SERVICES",env?"Potable water, sewage, drinking water (labour), ice":"All utilities and services – site totals"],["PROJECT NAME","ASP Project"],["COMPANY NAME","MIDU Company"],["MONTH",MN]].map(([a,b])=>`<tr><td style="width:150px;padding:1px 0">${a}</td><td style="color:${UP_NAVY}">${b}</td></tr>`).join("")}</table>`;
+ const b="1px solid #A6A6A6";
+ const weeks=WS.map((st,si)=>{const wi=W.indexOf(st);const days=Array.from({length:7},(_,i)=>addDays(st,i)),inM=days.filter(x=>x>=first&&x<=last);
+  const head=`<tr style="text-align:center"><th style="text-align:center;border:${b};background:#F2F2F2;font-size:9.5px;padding:6px;width:15%">Service</th><th style="text-align:center;border:${b};background:#F2F2F2;font-size:9.5px;width:4%">Unit</th>${days.map(x=>x>=first&&x<=last?`<th style="text-align:center;border:${b};background:#F2F2F2;font-size:9px;white-space:nowrap">${dn(x)}</th>`:`<th style="border:${b};background:#BFBFBF;width:5%"></th>`).join("")}<th style="text-align:center;border:${b};background:#F2F2F2;font-size:9.5px">Week total</th><th style="text-align:center;border:${b};background:#F2F2F2;font-size:9.5px;width:${env?24:18}%">${env?"Delivery note numbers / Remarks":"Remarks"}</th></tr>`;
+  const body=R.map(([t,lab,u,fc,bg])=>{let tot=0;const cells=days.map(x=>{if(x<first||x>last)return `<td style="border:${b};background:#BFBFBF"></td>`;const q=D.ut.filter(r=>r.date===x&&r.type===t).reduce((a,r)=>a+r.qty,0);tot+=q;return `<td style="border:${b};text-align:center;font-size:9.5px">${n0(q)}</td>`;}).join("");
+   const refs=env?envDnNos(inM[0],inM[inM.length-1],t).join(" , "):"";
+   return `<tr style="height:24px"><td style="border:${b};background:${bg};color:${fc};font-weight:700;font-size:9.5px;padding:2px 4px">${lab}${t==="Sewage"?` <span style="font-weight:600;font-size:8.5px;white-space:nowrap">(1 skip = 32 m³)</span>`:""}</td><td style="border:${b};text-align:center;font-size:9.5px">${u}</td>${cells}<td style="border:${b};text-align:center;font-weight:700;font-size:9.5px">${n0(tot)}</td><td style="border:${b};background:#FDEEE6;font-size:9px;color:#0000CC;padding:2px 4px">${esc(refs)}</td></tr>`;}).join("");
+  const sig=`<table style="width:100%;margin-top:18px;font-size:9.5px;border-collapse:collapse"><tr><td style="width:40%;vertical-align:top"><div style="background:${UP_NAVY};color:#fff;font-weight:700;padding:3px 4px">CHECKED BY: MIDU LOGISTICS</div>${["Name:","Signature:","Date:"].map(k=>`<div style="display:flex;margin-top:12px"><b style="width:35%">${k}</b><span style="flex:1;border-bottom:1px solid #000"></span></div>`).join("")}</td><td style="width:12%"></td><td style="vertical-align:top"><div style="background:${UP_NAVY};color:#fff;font-weight:700;padding:3px 4px">APPROVED BY: ${env?"ENVIRONMENT DEPARTMENT":"CONCRETE LOGISTICS"}</div>${["Name:","Signature:","Date:"].map(k=>`<div style="display:flex;margin-top:12px"><b style="width:15%">${k}</b><span style="flex:1;border-bottom:1px solid #000"></span></div>`).join("")}</td></tr></table>`;
+  return `<div style="${si<WS.length-1?"page-break-after:always;":""}padding:4px">${hdr}<div style="background:${bar};color:#fff;font-weight:700;font-size:11px;padding:4px 6px">WEEK ${wi+1}: &nbsp;${dn(inM[0]).replace("-"," ")} &nbsp;→&nbsp; ${dn(inM[inM.length-1]).replace("-"," ")} ${m.slice(0,4)}</div><table style="width:100%;border-collapse:collapse">${head}${body}</table>${env?"":sig}</div>`;}).join("");
+ return `<div class="doc xl" style="font-family:Arial,Helvetica,sans-serif;color:#000;padding:10px 16px"><style>@page{size:A4 landscape;margin:8mm}</style>${weeks}</div>`;};
+function envPeriod(m,wk){const f=m+"-01",l=upD(m,upDays(m));if(!wk||wk==="all")return {s:f,e:l};const e=addDays(wk,6);return {s:wk<f?f:wk,e:e>l?l:e};}
+async function envPackPdf(m,wk){const btn=$("#rpPEdn");if(btn)btn.disabled=true;toast("⏳ "+tr("Building the Environment report with the delivery notes…","جارٍ إعداد تقرير البيئة مع سندات التسليم…"));
+ const P=envPeriod(m,wk),name="Weekly Report Environment ("+upMon(m)+(wk&&wk!=="all"?" wk "+wk.slice(5):"")+") with delivery notes";
+ try{if(!window.PDFLib||typeof html2pdf==="undefined")throw new Error(tr("The PDF tools are still loading – try again in a few seconds.","أدوات PDF ما زالت تُحمَّل – حاول بعد ثوانٍ."));
+  const html=weeklyHtml(m,"env",wk).replace(/@page\{[^}]*\}/g,"");
+  const rep=await html2pdf().set({margin:8,image:{type:"jpeg",quality:0.95},html2canvas:{scale:2,backgroundColor:"#ffffff",scrollY:0},jsPDF:{unit:"mm",format:"a4",orientation:"landscape"},pagebreak:{mode:["css","legacy"]}})
+   .from(`<div style="width:281mm;background:#fff">${html}</div>`,"string").outputPdf("arraybuffer");
+  const L=PDFLib,out=await L.PDFDocument.load(rep);
+  const items=(D.udn||[]).filter(x=>!x.deleted&&ENV_CATS.includes(x.cat)&&x.date>=P.s&&x.date<=P.e).sort((a,b)=>a.date<b.date?-1:a.date>b.date?1:ENV_CATS.indexOf(a.cat)-ENV_CATS.indexOf(b.cat));
+  let added=0,skip=[];
+  for(const x of items){let b=null;try{b=await udnBlob(x.att);}catch(e){}if(!b){skip.push(x);continue;}
+   const buf=await b.arrayBuffer(),isPdf=/pdf$/i.test(x.att&&x.att.name||"")||b.type==="application/pdf";
+   try{if(isPdf){const src=await L.PDFDocument.load(buf,{ignoreEncryption:true});(await out.copyPages(src,src.getPageIndices())).forEach(p=>out.addPage(p));}
+    else{const img=/png$/i.test(x.att&&x.att.name||"")||b.type==="image/png"?await out.embedPng(buf):await out.embedJpg(buf);const pg=out.addPage([595.28,841.89]),mw=555,mh=780,s=Math.min(mw/img.width,mh/img.height);
+     pg.drawText(x.date+"  "+x.cat+(x.no?"  DN "+x.no:""),{x:20,y:820,size:10});pg.drawImage(img,{x:(595.28-img.width*s)/2,y:20+(mh-img.height*s)/2,width:img.width*s,height:img.height*s});}
+    added++;}catch(e){skip.push(x);}}
+  const blob=new Blob([await out.save()],{type:"application/pdf"}),a=document.createElement("a");a.href=URL.createObjectURL(blob);a.download=name+".pdf";document.body.appendChild(a);a.click();a.remove();
+  toast("✔ "+name+".pdf · "+added+" "+tr("delivery note(s)","سند تسليم"));
+  if(skip.length)msg("err",tr("These delivery notes could not be read and are not in the PDF:","تعذّر قراءة سندات التسليم التالية ولم تُضمَّن:")+" "+skip.map(x=>esc(x.date+" "+x.cat+(x.no?" DN "+x.no:""))).join(", "));}
+ catch(e){msg("err",esc(e.message||String(e)));}
+ if(btn)btn.disabled=false;}
+function envBtns(){const pe=$("#rpPE");if(!pe||view!=="utRep")return;
+ pe.onclick=()=>{const m=$("#rpM").value,w=($("#rpWk")||{}).value||"all";openModal("Weekly report – Environment "+m,weeklyHtml(m,"env",w),"Weekly Report Environment ("+upMon(m)+(w==="all"?"":" wk "+w.slice(5))+")");};
+ if(!$("#rpPEdn")){pe.insertAdjacentHTML("afterend",`<button class="b n sm" id="rpPEdn" style="background:#0F766E">📎 ${tr("Environment report + delivery notes (PDF)","تقرير البيئة + سندات التسليم (PDF)")}</button>`);}
+ $("#rpPEdn").onclick=()=>envPackPdf($("#rpM").value,($("#rpWk")||{}).value||"all");}
+{const B=BIND.utRep;BIND.utRep=()=>{B&&B();envBtns();};
+ document.addEventListener("change",e=>{if(e.target&&(e.target.id==="rpM"||e.target.id==="rpWk")&&view==="utRep")setTimeout(envBtns,0);});}
 </script>
 </body>
 </html>
