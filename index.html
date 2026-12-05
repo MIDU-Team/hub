@@ -6537,6 +6537,65 @@ BIND.ahsList=()=>{let shown=[];const k=typeof esK==="function"?esK("ahs"):null;
   $("#ahlTab").querySelectorAll("[data-ahlo]").forEach(b=>b.onclick=()=>{const d=shown[+b.dataset.ahlo];openModal("Handover "+ahlNo(d),ahsForm(d),"AHS "+ahlNo(d));});
   $("#ahlTab").querySelectorAll("[data-ahle]").forEach(b=>b.onclick=()=>hoOpen(shown[+b.dataset.ahle],false));};
  $("#ahlQ").oninput=draw;draw();};
+/* ===================== Update 195: Employee clearance on screen + list of clearance sheets (Azzam, 5 Dec 2026) =====================
+   Step 3 of moving Assets Management off the Power App. New screen Assets Management › "Clearance sheets" (view clr):
+   · pick a holder (everyone who holds an asset in the register), tick "Returned" per asset, say whether other materials
+     are outstanding – the clearance sheet below is redrawn on every tick, as in the Power App;
+   · "Save and print" keeps the sheet (D.docs, type CLR, no lines so stock is never touched) and opens it for printing;
+   · "Update register" (after saving) puts the returned assets back In Stock with no holder – the Power App button;
+   · every saved clearance sheet is listed underneath and can be opened again.
+   holdings() no longer counts an asset the register shows as no longer with that person. */
+if(typeof VIEW_AREA!=="undefined")VIEW_AREA.clr="wh";
+if(typeof M365_ROLES!=="undefined")Object.keys(M365_ROLES).forEach(r=>{const a=M365_ROLES[r];if(Array.isArray(a)&&a.includes("assetReg")&&!a.includes("clr"))a.push("clr");});
+{const N0=NAV;NAV=()=>{const n=N0();if(n.some(x=>x[1]==="clr"))return n;let i=n.findIndex(x=>x[1]==="ahsList");if(i<0)i=n.findIndex(x=>x[1]==="assetReg");if(i>-1)n.splice(i+1,0,[1,"clr","✔","#714B67",tr("Clearance sheets","نماذج إخلاء الطرف")]);return n;};}
+{const H=holdings;holdings=function(iq){return H(iq).filter(x=>{if(!x.asset)return true;const a=D.assets.find(y=>y.id===x.asset);if(!a)return true;const e=emp(iq);return a.cust===iq||(e&&(a.cust===e.no||a.cust===e.iqama))||(!a.cust&&a.custName&&a.status!=="In Stock");});};}
+const clrKey=a=>a.cust?("id:"+a.cust):("nm:"+String(a.custName||"").trim().toLowerCase());
+const clrHolders=()=>{const m={};D.assets.forEach(a=>{if(a.status==="Cancelled"||a.status==="In Stock"||(!a.cust&&!String(a.custName||"").trim()))return;const k=clrKey(a),e=a.cust&&emp(a.cust);m[k]=m[k]||{k,name:(e&&e.name)||a.custName||a.cust,id:(e&&(e.no||e.iqama))||a.cust||"",n:0};m[k].n++;});return Object.values(m).sort((a,b)=>String(a.name).localeCompare(String(b.name)));};
+const clrAssets=k=>D.assets.filter(a=>a.status!=="Cancelled"&&a.status!=="In Stock"&&(a.cust||String(a.custName||"").trim())&&clrKey(a)===k).sort((a,b)=>a.id.localeCompare(b.id));
+let CLR={k:"",id:"",ret:{},mat:"",txt:"",no:""};
+function clrDoc(c){const R=c.rows||[],out=R.filter(r=>!r.ret).length,ok=!out&&c.mat!=="out",pd=R.some(r=>r.veh&&/^ASP/i.test(String(r.loc||"").trim()));
+ const rows=Array.from({length:Math.max(4,R.length)},(_,i)=>{const r=R[i];if(!r)return `<tr>${Array.from({length:7},(_,j)=>afTd(j?"":i+1,"text-align:center")).join("")}</tr>`;
+  return `<tr>${afTd(i+1,"text-align:center")}${afTd("<b>"+esc(r.asset)+"</b>")}${afTd(esc(r.type||""))}${afTd(esc(r.desc||""))}${afTd(esc(r.serial||""))}${afTd(r.hoDate?afD(r.hoDate).replace(/ /g,""):"","text-align:center")}${afTd(r.ret?"<b>☑</b> Returned &nbsp;☐ Outstanding":"☐ Returned &nbsp;<b>☑</b> Outstanding")}</tr>`;}).join("");
+ const sig=[["EMPLOYEE",c.party,c.iqama,""],["LOGISTICS (ASSET MANAGEMENT)","Azzam El Masri","1058",afD(c.date)],["HR",typeof ES_KAID!=="undefined"?ES_KAID:"",typeof HO_HR_ID!=="undefined"?HO_HR_ID:"",""]];if(pd)sig.push(["PROJECT DIRECTOR",typeof ES_NAJED!=="undefined"?ES_NAJED:"","",""]);
+ return `<div class="doc xl" style="font-family:Arial,Helvetica,sans-serif;color:#111;padding:18px 24px">${afHead("EMPLOYEE CLEARANCE SHEET","ASSET MANAGEMENT")}
+ <table style="width:100%;border-collapse:collapse;margin-top:8px;font-size:10.5px"><tr><td style="padding:2px 0;width:50%"><b>Document No.:</b> ${esc(c.no||"")}</td><td><b>Date:</b> ${afD(c.date)}</td></tr><tr><td style="padding:2px 0"><b>Employee Name:</b> ${esc(c.party||"")}</td><td><b>Employee ID:</b> ${esc(c.iqama||"")}</td></tr></table>
+ ${afBar("ASSETS ISSUED TO THE EMPLOYEE")}<table style="width:100%;border-collapse:collapse"><tr>${afTh("No.","5%")}${afTh("Asset ID","11%")}${afTh("Asset Type","14%")}${afTh("Description","24%")}${afTh("Serial No.","16%")}${afTh("Handover<br>Date","11%")}${afTh("Return Status")}</tr>${rows}</table>
+ <div style="font-size:10px;margin-top:6px"><b>Warehouse materials:</b> checked against the Dispatch Log &nbsp;&nbsp; ${c.mat==="none"?"<b>☑</b>":"☐"} None outstanding &nbsp;${c.mat==="out"?"<b>☑</b>":"☐"} Outstanding: ${c.matText?"<u>"+esc(c.matText)+"</u>":"______________________"}</div>
+ <div style="border:1.5px solid ${ok?"#138A8A":"#B42318"};font-size:11px;font-weight:700;padding:5px 8px;margin-top:8px">Clearance result: <span style="color:${ok?"#138A8A":"#B42318"}">${ok?"CLEARED – all assets returned to Logistics":"NOT CLEARED – "+(out?out+" asset(s) still with the employee":"")+(out&&c.mat==="out"?" and ":"")+(c.mat==="out"?"materials outstanding":"")}</span></div>
+ ${afNote("Logistics confirms that the assets marked Returned were received back in the stated condition. Assets not returned remain the responsibility of the employee until they are returned or settled with HR / Finance.")}
+ ${afSig(sig,ok?(window.STAMP_CLEARED||""):"")}
+ ${afFoot("LOG-CLR-01","Original: Logistics &nbsp;| &nbsp;Copy: HR")}</div>`;}
+const clrBuild=()=>{const H=clrHolders().find(h=>h.k===CLR.k);if(!H)return null;const A=clrAssets(CLR.k);
+ return {no:CLR.no||"CLR-"+today().replace(/-/g,""),type:"CLR",date:today(),party:H.name,iqama:CLR.id.trim(),hk:CLR.k,mat:CLR.mat,matText:CLR.txt.trim(),lines:[],
+  rows:A.map(a=>({asset:a.id,type:a.type||"",desc:a.desc||"",serial:a.serial||"",hoDate:a.hoDate||"",loc:a.loc||"",veh:typeof hoVeh==="function"&&hoVeh(a),ret:!!CLR.ret[a.id]}))};};
+const clrList=()=>D.docs.filter(d=>d.type==="CLR").sort((a,b)=>String(b.date||"").localeCompare(String(a.date||""))||String(b.no).localeCompare(String(a.no)));
+VIEWS.clr=()=>{const HS=clrHolders(),ro=arRO(),L=clrList();
+ return head(tr("Clearance sheets","نماذج إخلاء الطرف"),tr("When an employee leaves or hands back his assets: pick him, tick what was returned, save and print the clearance sheet, then update the register.","عند مغادرة الموظف أو إعادة عهدته: اختره، حدّد ما تم إرجاعه، احفظ واطبع نموذج إخلاء الطرف ثم حدّث السجل."))+msgBox+
+ (ro?"":`<div class="card"><h2>${tr("New clearance","إخلاء طرف جديد")}</h2><div class="fg"><div class="f w2"><label>${tr("Employee (asset holder)","الموظف (حامل العهدة)")}</label><select id="clE"><option value="">— ${tr("choose","اختر")} —</option>${HS.map(h=>`<option value="${esc(h.k)}" ${h.k===CLR.k?"selected":""}>${esc(h.name)} (${h.n})</option>`).join("")}</select></div>
+  <div class="f"><label>${tr("Employee ID","رقم الموظف")}</label><input id="clId" class="en" value="${esc(CLR.id)}"></div></div><div id="clBody"></div></div>`)+
+ `<div class="card"><h2>${tr("Saved clearance sheets","نماذج إخلاء الطرف المحفوظة")} (${L.length})</h2>${L.length?`<table class="t"><tr><th>${tr("Sheet No.","رقم النموذج")}</th><th>${tr("Date","التاريخ")}</th><th>${tr("Employee","الموظف")}</th><th>${tr("Assets","الأصول")}</th><th>${tr("Result","النتيجة")}</th><th>${tr("Register","السجل")}</th><th></th></tr>
+  ${L.map((c,i)=>{const R=c.rows||[],out=R.filter(r=>!r.ret).length,ok=!out&&c.mat!=="out";return `<tr><td class="en"><b>${esc(c.no)}</b></td><td class="en">${esc(afD(c.date))}</td><td>${esc(c.party||"")}${c.iqama?` <span class="hint en">${esc(c.iqama)}</span>`:""}</td><td class="en">${R.filter(r=>r.ret).length} / ${R.length} ${tr("returned","مُرجع")}</td><td>${ok?tag(tr("Cleared","تم الإخلاء"),"g"):tag(tr("Not cleared","لم يتم الإخلاء"),"r")}</td><td>${c.updated?tag("✔ "+tr("updated","تم التحديث")+" "+afD(c.updated).replace(/ /g,""),"g"):tag(tr("not updated","لم يُحدّث"),"a")}</td>
+   <td style="white-space:nowrap"><button class="b sm" data-clo="${i}">${tr("Open","فتح")}</button>${!ro&&!c.updated&&R.some(r=>r.ret)?` <button class="b g sm" data-clu="${i}">${tr("Update register","تحديث السجل")}</button>`:""}</td></tr>`;}).join("")}</table>`:`<p class="hint">${tr("No clearance sheets saved yet.","لا توجد نماذج محفوظة بعد.")}</p>`}</div>`;};
+function clrUpdate(c){const R=(c.rows||[]).filter(r=>r.ret);if(!R.length)return msg("err",tr("No asset is ticked as returned on this sheet.","لا يوجد أصل محدد كمُرجع في هذا النموذج."));
+ if(!confirm(tr("Put these assets back In Stock with no holder?","إعادة هذه الأصول إلى المخزون بدون حامل عهدة؟")+"\n"+R.map(r=>r.asset).join(", ")))return;let n=0;
+ R.forEach(r=>{const a=D.assets.find(x=>x.id===r.asset);if(!a)return;a.cust="";a.custName="";a.status="In Stock";delete a.hoDate;delete a.dept;delete a.mobile;n++;});c.updated=today();persist();CLR={k:"",id:"",ret:{},mat:"",txt:"",no:""};render();
+ msg("ok","✔ "+tr("Register updated: returned assets are back In Stock","تم تحديث السجل: الأصول المُرجعة عادت إلى المخزون")+" ("+n+")");}
+BIND.clr=()=>{const L=clrList();document.querySelectorAll("[data-clo]").forEach(b=>b.onclick=()=>{const c=L[+b.dataset.clo];openModal("Clearance "+c.no,clrDoc(c),c.no);});
+ document.querySelectorAll("[data-clu]").forEach(b=>b.onclick=()=>clrUpdate(L[+b.dataset.clu]));const se=$("#clE");if(!se)return;
+ const body=()=>{const A=CLR.k?clrAssets(CLR.k):[],bx=$("#clBody");if(!CLR.k){bx.innerHTML="";return;}
+  bx.innerHTML=`<div style="display:grid;grid-template-columns:repeat(2,1fr);gap:4px 14px;margin:12px 0 6px">${A.map(a=>`<label style="display:flex;gap:8px;align-items:center;font-weight:400"><input type="checkbox" data-clr1="${esc(a.id)}" ${CLR.ret[a.id]?"checked":""} style="width:17px;height:17px">${tr("Returned","مُرجع")}: <b class="en">${esc(a.id)}</b> - ${esc(a.desc||"")}</label>`).join("")}</div>
+   <div style="display:flex;flex-wrap:wrap;gap:8px 18px;align-items:center;margin:8px 0"><b>${tr("Warehouse materials","مواد المستودع")}:</b><label style="display:flex;gap:6px;align-items:center;font-weight:400"><input type="checkbox" data-clm="none" ${CLR.mat==="none"?"checked":""}>${tr("None outstanding","لا يوجد متبقٍ")}</label><label style="display:flex;gap:6px;align-items:center;font-weight:400"><input type="checkbox" data-clm="out" ${CLR.mat==="out"?"checked":""}>${tr("Outstanding","يوجد متبقٍ")}</label>
+    <input id="clTx" class="en" style="flex:1;min-width:240px" value="${esc(CLR.txt)}" placeholder="${tr("List outstanding materials (item and qty)","اذكر المواد المتبقية (الصنف والكمية)")}"></div>
+   <div class="btns"><button class="b l" id="clAll">${tr("Tick all returned","تحديد الكل كمُرجع")}</button><span style="flex:1"></span><button class="b p" id="clSave">${tr("Save and print","حفظ وطباعة")}</button></div><div id="clPrev" style="margin-top:10px;border:1px solid #e5e7eb;border-radius:10px;overflow:auto"></div>`;
+  const prev=()=>{const c=clrBuild();$("#clPrev").innerHTML=c?clrDoc(c):"";};
+  bx.querySelectorAll("[data-clr1]").forEach(c=>c.onchange=()=>{CLR.ret[c.dataset.clr1]=c.checked;prev();});
+  bx.querySelectorAll("[data-clm]").forEach(c=>c.onchange=()=>{CLR.mat=c.checked?c.dataset.clm:"";bx.querySelectorAll("[data-clm]").forEach(o=>{o.checked=o.dataset.clm===CLR.mat;});prev();});
+  $("#clTx").oninput=()=>{CLR.txt=$("#clTx").value;if(CLR.txt.trim()&&CLR.mat!=="out"){CLR.mat="out";bx.querySelectorAll("[data-clm]").forEach(o=>{o.checked=o.dataset.clm==="out";});}prev();};
+  $("#clAll").onclick=()=>{A.forEach(a=>CLR.ret[a.id]=true);body();};
+  $("#clSave").onclick=()=>{const c=clrBuild();if(!c)return;if(!c.rows.length)return msg("err",tr("This person holds no assets.","هذا الشخص لا يحمل أي أصل."));
+   if(!CLR.no){const base="CLR-"+today().replace(/-/g,"")+"-"+(c.iqama||"").replace(/[^A-Za-z0-9]/g,"");let no=c.iqama?base:base+"01",i=1;while(D.docs.some(d=>d.no===no))no=base+(c.iqama?"-":"")+String(++i).padStart(2,"0");CLR.no=no;}c.no=CLR.no;
+   const ix=D.docs.findIndex(d=>d.no===c.no);if(ix>-1)D.docs[ix]=c;else D.docs.push(c);persist();render();openModal("Clearance "+c.no,clrDoc(c),c.no);};prev();};
+ se.onchange=()=>{CLR={k:se.value,id:(clrHolders().find(h=>h.k===se.value)||{}).id||"",ret:{},mat:"",txt:"",no:""};$("#clId").value=CLR.id;body();};$("#clId").oninput=()=>{CLR.id=$("#clId").value;const p=$("#clPrev");if(p){const c=clrBuild();p.innerHTML=c?clrDoc(c):"";}};body();};
 </script>
 </body>
 </html>
