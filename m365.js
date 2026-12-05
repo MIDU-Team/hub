@@ -244,7 +244,8 @@ function assetRead(f) {
   return {
     id: f.Title || "", type: f.field_1 || "", desc: f.field_4 || "", brand: f.field_5 || "", model: f.field_6 || "", serial: f.field_7 || "",
     itemCode: String(f.WarehouseItemCode || "").split(" | ")[0].trim(), own: f.Ownership || "",
-    cust: e ? e.iqama || e.no : empNo, custName: f.field_10 || "", loc: f.field_9 || "", wh: whOfLoc(f.field_9), status: f.field_11 || ""
+    cust: e ? e.iqama || e.no : empNo, custName: f.field_10 || "", loc: f.field_9 || "", wh: whOfLoc(f.field_9), status: f.field_11 || "",
+    oldId: f.field_14 || "", pdate: String(f.PurchaseDate || "").slice(0, 10), warranty: String(f.WarrantyExpiry || "").slice(0, 10), mobile: f.Mobile || ""
   };
 }
 function assetWrite(rec, old) {
@@ -266,6 +267,10 @@ function assetWrite(rec, old) {
     const full = M365.choice(L, "WarehouseItemCode").find(c => c.split(" | ")[0].trim() === rec.itemCode);
     if (full) out.WarehouseItemCode = full; else if (rec.itemCode) warn.push("Warehouse Item Code: " + rec.itemCode);
   }
+  if (ch("oldId") && (old || rec.oldId)) out.field_14 = rec.oldId || "";               // Update 185: fields kept in step with the Power App
+  if (ch("pdate") && (old || rec.pdate)) out.PurchaseDate = iso12(rec.pdate);
+  if (ch("warranty") && (old || rec.warranty)) out.WarrantyExpiry = iso12(rec.warranty);
+  if (ch("mobile") && (old || rec.mobile)) out.Mobile = rec.mobile || "";
   if (ch("loc")) { const v = pick("field_9", rec.loc); if (v !== undefined) out.field_9 = v; }
   if (ch("cust")) {
     const e = rec.cust ? emp(rec.cust) : null;

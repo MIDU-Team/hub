@@ -19,7 +19,7 @@
 <script src="vendor/pdf-lib.min.js" defer></script>
 <script src="vendor/qrcode.js" defer></script>
 <script src="vendor/midu-label-logo.js" defer></script>
-<script src="m365.js?v=202611301000"></script>
+<script src="m365.js?v=202612051800"></script>
 <script src="local.js?v=202612031500"></script>
 <script src="spfolder.js?v=202612021530"></script>
 <style>
@@ -6244,6 +6244,30 @@ function envPick(){const old=$("#envPickOv");if(old)old.remove();
  $("#envPX").onclick=close;$("#envPickOv").onclick=e=>{if(e.target.id==="envPickOv")close();};
  $("#envPGo").onclick=()=>{const m=$("#envPM").value,w=$("#envPW").value;close();envPackPdf(m,w);};}
 {const E0=envBtns;envBtns=function(){E0();const b=$("#rpPEdn");if(b)b.onclick=envPick;};}
+/* ===================== Update 185: Asset register – fields from the Power App (Azzam, 5 Dec 2026) =====================
+   First step of moving Assets Management from the Power App into the Hub. New optional fields on every asset, in
+   "New asset" and "Asset register › Edit": Old asset ID, Purchase date, Warranty expiry, Holder mobile.
+   Asset fields: oldId, pdate, warranty (yyyy-mm-dd), mobile. SharePoint columns (m365.js): Old Asset ID (field_14),
+   PurchaseDate, WarrantyExpiry, Mobile. The edit card shows a warning when the warranty has ended or ends within 30 days. */
+const AX_F=[["oldId","Old",()=>tr("Old asset ID","رقم الأصل القديم"),{upper:true}],["pdate","Pd",()=>tr("Purchase date","تاريخ الشراء"),{type:"date"}],["warranty","Wr",()=>tr("Warranty expiry","انتهاء الضمان"),{type:"date"}],["mobile","Mob",()=>tr("Holder mobile","جوال حامل العهدة"),{ph:"05…"}]];
+const axHtml=(p,a,ro)=>AX_F.map(([k,s,l,o])=>fld(p+s,l(),Object.assign({},o,{val:(a&&a[k])||"",ro:!!ro}))).join("");
+const axRead=p=>{const o={};AX_F.forEach(([k,s])=>{const e=$("#"+p+s);if(e){let v=e.value.trim();if(k==="oldId")v=v.toUpperCase();if(k==="mobile")v=v.replace(/[٠-٩]/g,d=>"٠١٢٣٤٥٦٧٨٩".indexOf(d)).replace(/[^\d+]/g,"");o[k]=v;}});return o;};
+const axWarn=w=>{if(!w)return "";const t=today();if(w<t)return `<div class="banner" id="axWarn" style="background:#FEF2F2;border-color:#DC2626;color:#991B1B;margin-top:10px">⚠ ${tr("The warranty ended on","انتهى الضمان في")} <b class="en">${esc(w)}</b></div>`;
+ if(w<=addDays(t,30))return `<div class="banner" id="axWarn" style="background:#FFF7ED;border-color:#F59E0B;color:#9A3412;margin-top:10px">⚠ ${tr("The warranty ends on","ينتهي الضمان في")} <b class="en">${esc(w)}</b></div>`;return "";};
+/* New asset */
+{const V=VIEWS.asset;VIEWS.asset=()=>V().replace(/<\/div>(\s*<div class="btns"><span style="flex:1"><\/span><button class="b p" id="aSave")/,(m,g)=>axHtml("ax",null)+"</div>"+g);
+ const B=BIND.asset;BIND.asset=()=>{B();const bt=$("#aSave");if(!bt||!$("#axOld"))return;const f=bt.onclick;
+  bt.onclick=function(){const x=axRead("ax"),n=D.assets.length,id=$("#aId").value;const r=f.apply(this,arguments);
+   if(D.assets.length>n){const a=D.assets[D.assets.length-1];if(a&&a.id===id){let ch=false;Object.keys(x).forEach(k=>{if(x[k]){a[k]=x[k];ch=true;}});if(ch)persist();}}return r;};};}
+/* Asset register › Edit (also shown, read only, to view-only users) */
+{const B=BIND.assetReg;BIND.assetReg=()=>{B();const ed=$("#arEd");if(!ed)return;
+  const add=()=>{const fg=ed.querySelector(".fg");if(!fg||$("#exOld")||!AR_SEL)return;const a=D.assets.find(x=>x.id===AR_SEL);if(!a)return;
+   const sv=$("#eSave"),ro=!sv||(typeof arRO==="function"&&arRO());fg.insertAdjacentHTML("beforeend",axHtml("ex",a,ro));fg.insertAdjacentHTML("afterend",axWarn(a.warranty));
+   if(ro||!sv)return;const f=sv.onclick,id=a.id;
+   sv.onclick=function(){const x=axRead("ex"),ok=!!$("#eDesc").value.trim();const r=f.apply(this,arguments);if(!ok)return r;
+    const t=D.assets.find(y=>y.id===id);if(t){let ch=false;Object.keys(x).forEach(k=>{if((t[k]||"")!==x[k]){if(x[k])t[k]=x[k];else delete t[k];ch=true;}});if(ch)persist();
+     const w=$("#axWarn");if(w)w.remove();const g=ed.querySelector(".fg");if(g)g.insertAdjacentHTML("afterend",axWarn(t.warranty));}return r;};};
+  new MutationObserver(add).observe(ed,{childList:true});add();};}
 </script>
 </body>
 </html>
