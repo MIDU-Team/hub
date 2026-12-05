@@ -6523,7 +6523,7 @@ if(typeof M365_ROLES!=="undefined")Object.keys(M365_ROLES).forEach(r=>{const a=M
 {const N0=NAV;NAV=()=>{const n=N0();if(n.some(x=>x[1]==="ahsList"))return n;let i=n.findIndex(x=>x[1]==="labels");if(i<0)i=n.findIndex(x=>x[1]==="assetReg");if(i>-1)n.splice(i+1,0,[1,"ahsList","📄","#714B67",tr("Asset handover sheets","نماذج تسليم الأصول")]);return n;};}
 let AHL_Q="";
 const ahlDocs=()=>D.docs.filter(d=>d.type==="AHS"||(d.type==="MDS"&&(d.lines||[]).some(l=>l.asset))).sort((a,b)=>String(b.date||"").localeCompare(String(a.date||""))||String(b.no).localeCompare(String(a.no)));
-const ahlNo=d=>d.type==="AHS"?d.no:`AHS-${(d.date||"").replace(/-/g,"")}-${d.no}`;
+const ahlNo=d=>typeof hoNo==="function"?hoNo(d):(d.type==="AHS"?d.no:`AHS-${(d.date||"").replace(/-/g,"")}-${d.no}`);   /* VHS- / EHS- / AHS- : Update 199 */
 VIEWS.ahsList=()=>head(tr("Asset handover sheets","نماذج تسليم الأصول"),tr("Every handover sheet: assets issued by MDS and sheets made from the Asset register. Open one to print it, or edit its ticks.","كل نماذج التسليم: الأصول المصروفة بسند صرف والنماذج المنشأة من سجل الأصول. افتح النموذج لطباعته أو عدّل علاماته."))+msgBox+
  `<div class="card"><div class="fg"><div class="f w2"><label>${tr("Search sheet No., asset ID, receiver","ابحث برقم النموذج أو رقم الأصل أو المستلم")}</label><input id="ahlQ" class="en" value="${esc(AHL_Q)}" placeholder="LAP-010 · AHS-2026… · ${tr("name","الاسم")}"></div><div class="f"><label>&nbsp;</label><span class="sub" id="ahlCnt"></span></div></div>
  <div style="max-height:560px;overflow:auto;margin-top:10px"><table class="t" id="ahlTab"></table></div></div>`;
@@ -6680,6 +6680,18 @@ const aflHtml=(a,ro)=>{const F=a.files||[];return `<h2>${tr("Photos and files of
     if(n){persist();toast("✔ "+n+" "+tr("file(s) attached to","ملف أُرفق بـ")+" "+a.id);}bind(a,ro);};};
   const add=()=>{if(!AR_SEL||$("#aflBox")||!ed.querySelector(".card"))return;const a=D.assets.find(x=>x.id===AR_SEL);if(!a)return;const first=ed.querySelector(".card");first.insertAdjacentHTML("afterend",`<div class="card" id="aflBox"></div>`);bind(a,arRO());};
   new MutationObserver(add).observe(ed,{childList:true});add();};}
+/* ===================== Update 199: Handover sheet numbers VHS- / EHS- / AHS-, as in the Power App (Azzam, 5 Dec 2026) =====================
+   VHS = Vehicle Handover Sheet (asset type is a vehicle), EHS = Equipment Handover Sheet (rented asset that is not a
+   vehicle), AHS = Asset Handover Sheet (everything else) – the Power App rule, in that order.
+   Only the number shown and printed changes (sheet, lists, window title, PDF / signed-copy file names). The record itself
+   keeps its AHS- key, so documents already saved, their e-signatures and the QR check keep working. */
+function hoPfx(d){const A=typeof hoAssets==="function"?hoAssets(d):[];return A.some(hoVeh)?"VHS":A.some(a=>a.own==="Rented")?"EHS":"AHS";}
+function hoBase(d){return d.type==="AHS"?String(d.no):`AHS-${(d.date||"").replace(/-/g,"")}-${d.no}`;}
+function hoNo(d){return hoBase(d).replace(/^AHS-/,hoPfx(d)+"-");}
+{const F=ahsForm;ahsForm=function(d){const h=F.apply(this,arguments);try{const b=hoBase(d),n=hoNo(d);if(b===n)return h;
+  /* text only – never inside a tag (the QR drawing stays the stored number) */
+  return h.replace(/>([^<]*)</g,(m,t)=>t.includes(b)?">"+t.split(b).join(n)+"<":m);}catch(e){return h;}};}
+{const O=openModal;openModal=function(title,html,fname){try{const m=/^AHS (AHS-\d{8}-(.+))$/.exec(String(fname||""));if(m){const d=D.docs.find(x=>x.type==="AHS"&&x.no===m[1])||D.docs.find(x=>x.no===m[2]&&x.type==="MDS");if(d){const n=hoNo(d);title="Handover "+n;fname=n;}}}catch(e){}return O.call(this,title,html,fname);};}
 </script>
 </body>
 </html>
