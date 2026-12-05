@@ -6874,6 +6874,45 @@ async function paPdf(html,name,dir,date){try{if(typeof html2pdf==="undefined")th
 /* ===== Update 206: nothing about assets is left in the Warehouse section (Azzam, 5 Dec 2026). Warehouse dashboard: asset charts removed, figures and
    "Recent documents" count only GRN / MDS / MRS. Home: the Warehouse card has no asset links; Assets Management has its own card. Excel (local.js):
    "01 Warehouse - Hub data.xlsx" has no asset sheets; "08 Assets Management - Hub data.xlsx" holds Asset register + Handover and clearance. ===== */
+/* ===================== Update 207: Asset lookup – where is this asset? (Azzam, 5 Dec 2026) =====================
+   Assets Management › "Asset lookup" (view "assetFind"), view only, also for storekeepers: type or scan an Asset ID / serial
+   and see its status, location, holder and its movements (handover, clearance, transfer, MDS / MRS); and "Assets in a
+   location": everything registered in one location. Nothing can be edited here. locNorm matches the location names of the
+   asset register ("Laydown - Container No-4", "ASP - PL 1") with the warehouse names ("Container 4", "ASP-PL 01"). */
+const locNorm=s=>String(s||"").toLowerCase().trim().replace(/^laydown\s*-\s*(?=container)/,"").replace(/\bno-?\s*(?=\d)/,"").replace(/^sp\s+/,"").replace(/\b0+(?=\d)/g,"").replace(/[^a-z0-9]/g,"");
+const aLive=a=>!!a&&a.status!=="Cancelled";
+const aHolder=a=>a.custName||(a.cust&&emp(a.cust)&&emp(a.cust).name)||"";
+const aStTag=a=>{const s=dsAst(a);return tag(s,s==="In Stock"?"g":s==="In Use"?"b":s==="Lost"||s==="Damaged"?"r":"a");};
+let AFD={q:"",loc:""};
+const afdMoves=id=>D.docs.filter(d=>!d.cancelled&&(((d.type==="CLR"||d.type==="ATS")&&(d.rows||[]).some(r=>r.asset===id))||(["AHS","MDS","MRS"].includes(d.type)&&(d.lines||[]).some(l=>l.asset===id)))).sort((a,b)=>String(b.date||"").localeCompare(String(a.date||""))||String(b.no).localeCompare(String(a.no)));
+const afdFind=q=>{q=String(q||"").trim();if(!q)return [];const m=scanMatch(q);if(m&&aLive(m))return [m];const u=q.toUpperCase();
+ return D.assets.filter(a=>aLive(a)&&[a.id,a.oldId,a.serial,a.plate,a.desc,a.type,aHolder(a)].some(v=>v&&String(v).toUpperCase().includes(u))).slice(0,40);};
+const afdMoveTxt=(d,id)=>{if(d.type==="AHS")return [tr("Handover","تسليم"),tr("to","إلى")+" "+(d.party||"")];
+ if(d.type==="CLR"){const r=(d.rows||[]).find(x=>x.asset===id)||{};return [tr("Clearance","إخلاء طرف"),(d.party||"")+" – "+(r.ret?tr("returned","مُرجع"):tr("not returned","لم يُرجع"))];}
+ if(d.type==="ATS"){const r=(d.rows||[]).find(x=>x.asset===id)||{};return [tr("Transfer","نقل"),(r.fromLoc||"—")+" → "+(d.toLoc||"")];}
+ return [d.type,(d.dtype?d.dtype+" – ":"")+(d.party||d.to||"")];};
+const afdCard=a=>{const R=[[tr("Asset ID","رقم الأصل"),`<b class="en">${esc(a.id)}</b>`],[tr("Type","النوع"),esc(a.type||"")],[tr("Description","الوصف"),esc(a.desc||"")],[tr("Brand / Model","الماركة / الموديل"),esc([a.brand,a.model].filter(Boolean).join(" "))],[tr("Serial No.","الرقم التسلسلي"),`<span class="en">${esc(a.serial||"")}</span>`],
+  [tr("Status","الحالة"),aStTag(a)],[tr("Location","الموقع"),`<b>${esc(a.loc||"—")}</b>`],[tr("Warehouse / site","المستودع / الموقع"),esc((WH[a.wh]||{}).name||a.wh||"—")],[tr("Holder","الحامل"),esc(aHolder(a)||"—")+(a.cust?` <span class="hint en">${esc(a.cust)}</span>`:"")],[tr("Handed over on","تاريخ التسليم"),esc(a.hoDate?afD(a.hoDate):"—")],
+  [tr("Cost centre","مركز التكلفة"),esc(a.cc||"—")],[tr("Company","الشركة"),esc(a.company||"—")],[tr("Ownership","الملكية"),esc(a.own||"—")]],M=afdMoves(a.id);
+ return `<div class="card"><h2>${esc(a.id)} · ${esc(a.desc||a.type||"")}</h2><table class="t" style="max-width:760px">${R.map(([l,v])=>`<tr><th style="width:210px;text-align:start">${l}</th><td>${v}</td></tr>`).join("")}</table>
+  <h2 style="margin-top:16px">${tr("Movements","الحركات")} (${M.length})</h2>${M.length?`<table class="t"><tr><th>${tr("Date","التاريخ")}</th><th>${tr("Document","المستند")}</th><th>${tr("Movement","الحركة")}</th><th>${tr("Details","التفاصيل")}</th></tr>${M.map(d=>{const [k,t]=afdMoveTxt(d,a.id);return `<tr><td class="en">${esc(afD(d.date))}</td><td class="en"><b>${esc(d.no)}</b></td><td>${esc(k)}</td><td>${esc(t)}</td></tr>`;}).join("")}</table>`:`<p class="hint">${tr("No movement recorded in the Hub for this asset.","لا توجد حركات مسجلة لهذا الأصل.")}</p>`}</div>`;};
+const afdTable=L=>`<table class="t" id="afdTab"><tr><th>${tr("Asset ID","رقم الأصل")}</th><th>${tr("Type","النوع")}</th><th>${tr("Description","الوصف")}</th><th>${tr("Serial No.","الرقم التسلسلي")}</th><th>${tr("Status","الحالة")}</th><th>${tr("Location","الموقع")}</th><th>${tr("Holder","الحامل")}</th></tr>${L.map(a=>`<tr style="cursor:pointer" data-afd="${esc(a.id)}"><td class="en"><b>${esc(a.id)}</b></td><td>${esc(a.type||"")}</td><td>${esc(a.desc||"")}</td><td class="en">${esc(a.serial||"")}</td><td>${aStTag(a)}</td><td>${esc(a.loc||"—")}</td><td>${esc(aHolder(a))}</td></tr>`).join("")}</table>`;
+const afdLocs=()=>{const m={};D.assets.filter(aLive).forEach(a=>{const k=a.loc||"";m[k]=(m[k]||0)+1;});return Object.keys(m).sort((a,b)=>a===""?1:b===""?-1:a.localeCompare(b)).map(k=>[k,m[k]]);};
+VIEWS.assetFind=()=>{const L=afdFind(AFD.q),LS=afdLocs(),inLoc=AFD.loc===null?[]:D.assets.filter(a=>aLive(a)&&AFD.loc!==""&&(AFD.loc==="\u0000"?!a.loc:a.loc===AFD.loc));
+ return head(tr("Asset lookup","البحث عن أصل"),tr("Where is this asset? Type or scan the Asset ID or serial number. View only – changes are made by handover, clearance or transfer sheets.","أين هذا الأصل؟ اكتب أو امسح رقم الأصل أو الرقم التسلسلي. للعرض فقط – التغييرات تتم بنماذج التسليم أو الإخلاء أو النقل."))+msgBox+
+ `<div class="card"><div class="fg"><div class="f w2"><label>${tr("Asset ID, serial number, description or holder","رقم الأصل أو الرقم التسلسلي أو الوصف أو الحامل")}</label><input id="afdQ" class="en" value="${esc(AFD.q)}" placeholder="LAP-013" autocomplete="off"></div>
+  <div class="f"><label>&nbsp;</label><div class="btns" style="margin:0"><button class="b n" id="afdGo">${tr("Find","بحث")}</button><button class="b l" id="afdScan">📷 ${tr("Scan label","مسح الملصق")}</button></div></div></div></div>`+
+ (AFD.q?(L.length===1?afdCard(L[0]):L.length?`<div class="card"><h2>${L.length} ${tr("assets found – click one","أصل – اضغط على أحدها")}</h2>${afdTable(L)}</div>`:`<div class="card"><p class="hint">${tr("No asset found for","لم يُعثر على أصل لـ")} “${esc(AFD.q)}”.</p></div>`):"")+
+ `<div class="card"><h2>${tr("Assets in a location","الأصول في موقع")}</h2><div class="fg"><div class="f w2"><label>${tr("Location","الموقع")}</label><select id="afdLoc"><option value="">— ${tr("choose","اختر")} —</option>${LS.map(([k,n])=>`<option value="${k===""?"\u0000":esc(k)}" ${(k===""?"\u0000":k)===AFD.loc?"selected":""}>${k===""?tr("(no location recorded)","(بدون موقع مسجل)"):esc(k)} (${n})</option>`).join("")}</select></div></div>
+  ${AFD.loc?(inLoc.length?afdTable(inLoc.slice(0,300))+(inLoc.length>300?`<p class="hint">${tr("First 300 shown of","أول 300 من")} ${inLoc.length}.</p>`:""):`<p class="hint">${tr("No asset registered in this location.","لا توجد أصول مسجلة في هذا الموقع.")}</p>`):""}</div>`;};
+BIND.assetFind=()=>{const q=$("#afdQ"),run=()=>{AFD.q=q.value.trim();render();};$("#afdGo").onclick=run;q.onkeydown=e=>{if(e.key==="Enter")run();};
+ $("#afdScan").onclick=()=>scanOpen();$("#afdLoc").onchange=e=>{AFD.loc=e.target.value;render();};
+ document.querySelectorAll("[data-afd]").forEach(r=>r.onclick=()=>{AFD.q=r.dataset.afd;render();window.scrollTo(0,0);});};
+{const S=scanFound;scanFound=function(t){if(view==="assetFind"){const txt=String(t||"").trim();if(!txt)return;const a=scanMatch(txt);scanClose();AFD.q=a?a.id:txt;render();return;}return S.apply(this,arguments);};}
+if(typeof M365_ROLES!=="undefined")Object.keys(M365_ROLES).forEach(r=>{const a=M365_ROLES[r];if(Array.isArray(a)&&["assetReg","mds","mrs","dashWH"].some(v=>a.includes(v))&&!a.includes("assetFind"))a.push("assetFind");});
+if(typeof VIEW_AREA!=="undefined")VIEW_AREA.assetFind="am";
+{const N0=NAV;NAV=()=>{const n=N0();if(n.some(x=>x[1]==="assetFind"))return n;const h=n.findIndex(x=>x.length===1&&x.ax);let i=n.findIndex(x=>x[1]==="assetReg");
+  const it=[1,"assetFind","🔎","#714B67",tr("Asset lookup","البحث عن أصل")];if(i>-1)n.splice(i+1,0,it);else if(h>-1)n.splice(h+1,0,it);else{const hd=[tr("Assets Management","إدارة الأصول")];hd.ax=1;const d=n.findIndex(x=>x[1]==="dashWH");let e=n.length;for(let k=d+1;k<n.length;k++)if(n[k].length===1){e=k;break;}n.splice(d>-1?e:n.length,0,hd,it);}return n;};}
 </script>
 </body>
 </html>
