@@ -7197,6 +7197,56 @@ BIND.dashBG=()=>{bindDocBtns();try{dsBindPrint();}catch(e){}};
 if(typeof M365_ROLES!=="undefined")Object.keys(M365_ROLES).forEach(r=>{const a=M365_ROLES[r];if(Array.isArray(a)&&a.includes("capex")&&!a.includes("dashBG"))a.push("dashBG");});
 if(typeof VIEW_AREA!=="undefined")VIEW_AREA.dashBG="pr";
 {const N0=NAV;NAV=()=>{const n=N0();if(n.some(x=>x[1]==="dashBG"))return n;const i=n.findIndex(x=>x[1]==="capex");if(i>-1)n.splice(i,0,[1,"dashBG","◧","#B45309",tr("Dashboard","لوحة المعلومات")]);return n;};}
+/* ===================== Update 216: rent payment reminders – vehicles, equipment & property (Azzam, 5 Dec 2026) =====================
+   Replaces the Microsoft List "MIDU Rental Contracts". A rented item now also has: payment frequency, next payment date,
+   amount per payment, remind-me days, contact person and mobile. The page shows "Payments and contract ends"; a payment that
+   is due within the reminder days (or late) and a contract that ends within 30 days are shown on Home and e-mailed once
+   (to hub-config.json → "rentAlertTo", default the person who entered the item and the Logistics Manager).
+   "✔ Paid" moves the next payment date forward by the frequency (one-time: clears it). Fields on D.rent: freq, nextPay, payAmt,
+   remind, contact, mobile, paid[{date,due,by}], alert{pay,end}. */
+const RP_FREQ=[["Monthly","شهري",1],["Quarterly","ربع سنوي",3],["Half-yearly","نصف سنوي",6],["Yearly","سنوي",12],["One-time","مرة واحدة",0]];
+const rpMon=f=>(RP_FREQ.find(x=>x[0]===f)||[0,0,1])[2];
+const rpAddM=(ds,n)=>{const [y,m,d]=ds.split("-").map(Number),t=new Date(Date.UTC(y,m-1+n,1)),last=new Date(Date.UTC(t.getUTCFullYear(),t.getUTCMonth()+1,0)).getUTCDate();return t.getUTCFullYear()+"-"+String(t.getUTCMonth()+1).padStart(2,"0")+"-"+String(Math.min(d,last)).padStart(2,"0");};
+const rpDays=ds=>Math.round((Date.parse(ds+"T12:00:00Z")-Date.parse(today()+"T12:00:00Z"))/864e5);
+const rpAmt=r=>+r.payAmt||(rpMon(r.freq)?(+r.rent||0)*rpMon(r.freq):+r.rent||0);
+const rpLive=()=>(D.rent||[]).filter(r=>!r.cancelled&&r.own!=="Owned");
+const rpLab=r=>`${r.no} · ${[r.ref,r.desc].filter(Boolean).join(" ")}`;
+/* what needs attention now: [{r,kind:"pay"|"end",date,days}] */
+function rpDue(){const out=[];rpLive().forEach(r=>{if(r.nextPay&&/^\d{4}-\d{2}-\d{2}$/.test(r.nextPay)){const d=rpDays(r.nextPay);if(d<=(+r.remind>=0&&r.remind!==""&&r.remind!=null?+r.remind:14))out.push({r,kind:"pay",date:r.nextPay,days:d});}
+  if(r.end){const d=rpDays(r.end);if(d>=0&&d<=30)out.push({r,kind:"end",date:r.end,days:d});}});return out.sort((a,b)=>a.days-b.days);}
+const rpWhen=d=>d<0?tag(tr(`late by ${-d} day(s)`,`متأخر ${-d} يوم`),"r"):d===0?tag(tr("today","اليوم"),"r"):tag(tr(`in ${d} day(s)`,`بعد ${d} يوم`),d<=7?"a":"b");
+{const V=VIEWS.rent;VIEWS.rent=()=>{let h=V();const e=RENT_EDIT?(D.rent||[]).find(r=>r.no===RENT_EDIT)||{}:{};
+ const f=`<div class="f rnRent"><label>${tr("Payment frequency","دورية السداد")}</label><select id="rpF">${RP_FREQ.map(([a,b])=>`<option value="${a}" ${a===(e.freq||"Monthly")?"selected":""}>${tr(a,b)}</option>`).join("")}</select></div>
+ <div class="f rnRent"><label>${tr("Next payment date","تاريخ السداد القادم")}</label><input id="rpN" type="date" value="${esc(e.nextPay||"")}"></div>
+ <div class="f rnRent"><label>${tr("Amount per payment excl. VAT (empty = rent × months)","مبلغ الدفعة قبل الضريبة (فارغ = الإيجار × الأشهر)")}</label><input id="rpA" type="number" step="0.01" value="${esc(e.payAmt||"")}"></div>
+ <div class="f rnRent"><label>${tr("Remind me (days before)","ذكّرني (أيام قبل)")}</label><input id="rpR" type="number" min="0" step="1" value="${esc(e.remind!=null&&e.remind!==""?e.remind:14)}"></div>
+ <div class="f"><label>${tr("Contact person","جهة الاتصال")}</label><input id="rpC" class="en" value="${esc(e.contact||"")}"></div>
+ <div class="f"><label>${tr("Contact mobile","جوال جهة الاتصال")}</label><input id="rpM" class="en" value="${esc(e.mobile||"")}"></div>`;
+ let i=h.indexOf('<input id="rnN"');if(i>-1){i=h.lastIndexOf('<div class="f w2">',i);h=h.slice(0,i)+f+h.slice(i);}
+ /* payments card */
+ const P=rpLive().filter(r=>r.nextPay).sort((a,b)=>a.nextPay.localeCompare(b.nextPay)),E=rpDue().filter(x=>x.kind==="end"),ro=typeof LOCAL!=="undefined"&&LOCAL.readOnly;
+ const card=`<div class="card" id="rpCard"><h2>${tr("Payments and contract ends","الدفعات وانتهاء العقود")}</h2>${P.length?`<table class="t"><tr><th>No.</th><th>${tr("Description","الوصف")}</th><th>${tr("Vendor","المؤجر")}</th><th>${tr("Frequency","الدورية")}</th><th>${tr("Next payment","الدفعة القادمة")}</th><th></th><th class="num">${tr("Amount excl. VAT","المبلغ قبل الضريبة")}</th><th>${tr("Contact","جهة الاتصال")}</th><th></th></tr>
+  ${P.map(r=>`<tr><td class="en"><b>${esc(r.no)}</b></td><td>${esc(r.ref||"")} ${esc(r.desc||"")}</td><td>${esc(r.vendor||"")}</td><td>${esc(tr(r.freq||"Monthly",(RP_FREQ.find(x=>x[0]===(r.freq||"Monthly"))||[])[1]||""))}</td><td class="en">${esc(r.nextPay)}</td><td>${rpWhen(rpDays(r.nextPay))}</td><td class="num">${money(rpAmt(r))}</td><td>${esc(r.contact||"")} <span class="en hint">${esc(r.mobile||"")}</span></td><td>${ro?"":`<button class="b g sm" data-rpp="${esc(r.no)}">✔ ${tr("Paid","تم السداد")}</button>`}</td></tr>`).join("")}</table>`:`<p class="hint">${tr("No payment date entered yet. Edit a rented item and fill “Next payment date” to be reminded.","لم يُدخل تاريخ سداد بعد. عدّل عنصراً مستأجراً واملأ «تاريخ السداد القادم» ليصلك تذكير.")}</p>`}
+  ${E.length?`<p style="margin:10px 0 0;color:#B45309">⚠ ${tr("Contracts ending within 30 days:","عقود تنتهي خلال 30 يوماً:")} ${E.map(x=>`<b>${esc(rpLab(x.r))}</b> – ${esc(x.date)} (${tr(`in ${x.days} day(s)`,`بعد ${x.days} يوم`)})`).join(" · ")}</p>`:""}</div>`;
+ i=h.indexOf('<div class="card"><h2>'+(RENT_EDIT?tr("Edit","تعديل"):tr("Add","إضافة")));if(i>-1)h=h.slice(0,i)+card+h.slice(i);else h+=card;if(h.indexOf('id="msgbox"')<0){i=h.indexOf('<div class="card"');if(i>-1)h=h.slice(0,i)+msgBox+h.slice(i);}return h;};}
+{const B=BIND.rent;BIND.rent=()=>{B();const sv=$("#rnSave");if(sv){const O=sv.onclick;sv.onclick=function(ev){const ed=RENT_EDIT,n0=(D.rent||[]).length,g=id=>($(id)||{}).value||"",v={freq:g("#rpF")||"Monthly",nextPay:g("#rpN"),payAmt:+g("#rpA")||0,remind:g("#rpR")===""?14:Math.max(0,+g("#rpR")||0),contact:g("#rpC").trim(),mobile:g("#rpM").trim()},own=g("#rnO")==="Owned";
+   O&&O.call(this,ev);const r=ed?(RENT_EDIT===null?(D.rent||[]).find(x=>x.no===ed):null):((D.rent||[]).length>n0?D.rent[D.rent.length-1]:null);if(!r)return;
+   if(own){v.nextPay="";v.payAmt=0;}if(r.alert&&r.alert.pay!==v.nextPay)delete r.alert.pay;Object.assign(r,v);persist();render();rpMailSoon();};}
+  document.querySelectorAll("[data-rpp]").forEach(b=>b.onclick=()=>{const r=(D.rent||[]).find(x=>x.no===b.dataset.rpp);if(!r||!r.nextPay)return;if(b.dataset.sure!=="1"){b.dataset.sure="1";b.textContent=tr("Confirm paid?","تأكيد السداد؟");return;}
+   const due=r.nextPay,m=rpMon(r.freq||"Monthly");r.paid=[...(r.paid||[]),{date:today(),due,amt:rpAmt(r),by:apMe()}];let nx=m?rpAddM(due,m):"";if(nx&&r.end&&nx>r.end)nx="";r.nextPay=nx;persist();render();
+   toast("✔ "+r.no+" – "+(nx?tr("next payment","الدفعة القادمة")+" "+nx:tr("no further payment","لا دفعات أخرى")));});rpMailSoon();};}
+/* Home banner */
+{const V=VIEWS.home;VIEWS.home=()=>{let h=V();try{if(M365.can("rent")){const A=rpDue();if(A.length){const t=A.slice(0,4).map(x=>`<b>${esc(rpLab(x.r))}</b> – ${x.kind==="pay"?tr("payment","دفعة")+" "+money(rpAmt(x.r))+" SAR":tr("contract ends","انتهاء العقد")} ${esc(x.date)} (${x.days<0?tr(`late by ${-x.days} day(s)`,`متأخر ${-x.days} يوم`):x.days===0?tr("today","اليوم"):tr(`in ${x.days} day(s)`,`بعد ${x.days} يوم`)})`).join(" · ");
+   const late=A.some(x=>x.days<=0),b=`<div class="banner" style="background:${late?"#FEF2F2":"#FFF7ED"};border-color:${late?"#FCA5A5":"#FDBA74"};color:#7C2D12">🏠 <b>${A.length}</b> ${tr("rent reminder(s):","تذكير إيجار:")} ${t}${A.length>4?" …":""} <button class="b sm" onclick="go('rent')">${tr("Open","فتح")}</button></div>`;const i=h.indexOf("<h1");h=i<0?b+h:h.slice(0,i)+b+h.slice(i);}}}catch(e){console.warn(e);}return h;};}
+/* e-mail, once per due date */
+function rpMailSoon(){clearTimeout(rpMailSoon.t);rpMailSoon.t=setTimeout(()=>{try{rpMail();}catch(e){console.warn("rent mail",e);}},2500);}
+function rpMail(){if(typeof LOCAL==="undefined"||!LOCAL.connected||LOCAL.readOnly||!M365.can("rent"))return;let ch=false;const cfg=(window.HUB_CFG||{}).rentAlertTo;
+ rpDue().forEach(x=>{const r=x.r,a=r.alert||{};if(a[x.kind]===x.date)return;const to=[...new Set((Array.isArray(cfg)&&cfg.length?cfg:[r.by,typeof WH_LM!=="undefined"?WH_LM:""]).filter(Boolean))];
+  const when=x.days<0?`late by ${-x.days} day(s)`:x.days===0?"today":`in ${x.days} day(s)`,sub=(x.kind==="pay"?"Rent payment due: ":"Rental contract ends: ")+rpLab(r)+" – "+x.date;
+  const lines=x.kind==="pay"?[`A rent payment is due on <b>${esc(x.date)}</b> (${when}).`,`<b>${esc(rpLab(r))}</b> · ${esc(r.vendor||"")}${r.contract?" · contract "+esc(r.contract):""}`,`Amount: <b>${money(rpAmt(r))} SAR</b> excl. VAT · ${esc(r.freq||"Monthly")} · cost center ${esc(rentCcAt(r,today())||"—")}`,r.contact||r.mobile?`Contact: ${esc(r.contact||"")} ${esc(r.mobile||"")}`:"","After paying, open <b>Budget › Vehicles, equipment & property</b> and click <b>Paid</b>."]
+   :[`The rental contract ends on <b>${esc(x.date)}</b> (${when}).`,`<b>${esc(rpLab(r))}</b> · ${esc(r.vendor||"")}${r.contract?" · contract "+esc(r.contract):""}`,"Renew it (change the end date) or return the item. Rent stops being charged after the end date."];
+  to.forEach(n=>{try{mailSend(n,sub,lines.filter(Boolean),"rent");}catch(e){console.warn(e);}});r.alert=Object.assign({},a,{[x.kind]:x.date});ch=true;});if(ch)persist();}
+{const B=BIND.home;BIND.home=()=>{B();rpMailSoon();};}
 </script>
 </body>
 </html>
