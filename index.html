@@ -6514,6 +6514,29 @@ hoDocFor=function(a){const e=(a.cust&&emp(a.cust))||null,nm=(e&&e.name)||a.custN
 {const H=hoOpen;hoOpen=function(d,isNew,aid){H(d,isNew,aid);const go=$("#hoGo");if(!go)return;const sv=$("#hoSv");
   go.onclick=()=>{if(sv)sv.onclick();const x=$("#hoOv");if(x)x.remove();let quiet=0,n=0;const busy=()=>{const o=$("#ov");return !!(o&&o.classList.contains("on"));};
    const w=()=>{n++;if(busy()){quiet=0;}else quiet++;if(quiet>=2||n>1500){const cur=D.docs.find(y=>y.no===d.no)||d;return openModal("Handover "+cur.no,ahsForm(cur),"AHS "+cur.no);}setTimeout(w,400);};setTimeout(w,500);};};}
+/* ===================== Update 194: "Asset handover sheets" screen (Azzam, 5 Dec 2026) =====================
+   New screen under Assets Management › Print asset labels: every handover sheet in one list – the AHS documents and the
+   MDS issues that carry assets – newest first, with search, signature status, "Open" (the sheet, ready to print) and
+   "Edit" (the tick screen of Update 190). View id ahsList, area wh; given to every role that has the Asset register. */
+if(typeof VIEW_AREA!=="undefined")VIEW_AREA.ahsList="wh";
+if(typeof M365_ROLES!=="undefined")Object.keys(M365_ROLES).forEach(r=>{const a=M365_ROLES[r];if(Array.isArray(a)&&a.includes("assetReg")&&!a.includes("ahsList"))a.push("ahsList");});
+{const N0=NAV;NAV=()=>{const n=N0();if(n.some(x=>x[1]==="ahsList"))return n;let i=n.findIndex(x=>x[1]==="labels");if(i<0)i=n.findIndex(x=>x[1]==="assetReg");if(i>-1)n.splice(i+1,0,[1,"ahsList","📄","#714B67",tr("Asset handover sheets","نماذج تسليم الأصول")]);return n;};}
+let AHL_Q="";
+const ahlDocs=()=>D.docs.filter(d=>d.type==="AHS"||(d.type==="MDS"&&(d.lines||[]).some(l=>l.asset))).sort((a,b)=>String(b.date||"").localeCompare(String(a.date||""))||String(b.no).localeCompare(String(a.no)));
+const ahlNo=d=>d.type==="AHS"?d.no:`AHS-${(d.date||"").replace(/-/g,"")}-${d.no}`;
+VIEWS.ahsList=()=>head(tr("Asset handover sheets","نماذج تسليم الأصول"),tr("Every handover sheet: assets issued by MDS and sheets made from the Asset register. Open one to print it, or edit its ticks.","كل نماذج التسليم: الأصول المصروفة بسند صرف والنماذج المنشأة من سجل الأصول. افتح النموذج لطباعته أو عدّل علاماته."))+msgBox+
+ `<div class="card"><div class="fg"><div class="f w2"><label>${tr("Search sheet No., asset ID, receiver","ابحث برقم النموذج أو رقم الأصل أو المستلم")}</label><input id="ahlQ" class="en" value="${esc(AHL_Q)}" placeholder="LAP-010 · AHS-2026… · ${tr("name","الاسم")}"></div><div class="f"><label>&nbsp;</label><span class="sub" id="ahlCnt"></span></div></div>
+ <div style="max-height:560px;overflow:auto;margin-top:10px"><table class="t" id="ahlTab"></table></div></div>`;
+BIND.ahsList=()=>{let shown=[];const k=typeof esK==="function"?esK("ahs"):null;
+ const draw=()=>{AHL_Q=$("#ahlQ").value;const q=AHL_Q.trim().toLowerCase();
+  shown=ahlDocs().filter(d=>!q||[ahlNo(d),d.no,d.party,d.iqama,d.dtype,(d.lines||[]).map(l=>l.asset||"").join(" ")].join(" ").toLowerCase().includes(q));$("#ahlCnt").textContent=shown.length+" "+tr("sheets","نموذج");
+  $("#ahlTab").innerHTML=shown.length?`<tr><th>${tr("Sheet No.","رقم النموذج")}</th><th>${tr("Date","التاريخ")}</th><th>${tr("Receiver","المستلم")}</th><th>${tr("Assets","الأصول")}</th><th>${tr("Handover type","نوع التسليم")}</th><th>${tr("Signatures","التوقيعات")}</th><th></th></tr>`+
+   shown.slice(0,400).map((d,i)=>{const ids=(d.lines||[]).filter(l=>l.asset).map(l=>l.asset);let es="";try{es=d.cancelled?"":(k?esTag(k,d):"");}catch(e){}
+    return `<tr${d.cancelled?' style="opacity:.55"':""}><td class="en"><b>${esc(ahlNo(d))}</b></td><td class="en">${esc(typeof afD==="function"?afD(d.date):d.date||"")}</td><td>${esc(d.party||"")}${d.iqama?` <span class="hint en">${esc(d.iqama)}</span>`:""}</td><td class="en">${esc(ids.slice(0,4).join(", "))}${ids.length>4?" +"+(ids.length-4):""}</td><td>${esc(d.dtype||"")}</td><td>${d.cancelled?tag(tr("Cancelled","ملغى"),"r"):es||tag(tr("Not sent for signature","لم يُرسل للتوقيع"),"")}</td>
+    <td style="white-space:nowrap"><button class="b sm" data-ahlo="${i}">${tr("Open","فتح")}</button>${d.cancelled||arRO()?"":` <button class="b l sm" data-ahle="${i}">${tr("Edit","تعديل")}</button>`}</td></tr>`;}).join(""):`<tr><td class="hint" style="padding:14px">${tr("No handover sheets yet. Issue an asset by MDS, or open an asset in the Asset register and click “Handover sheet”.","لا توجد نماذج تسليم بعد. اصرف أصلاً بسند صرف، أو افتح أصلاً من سجل الأصول واضغط «نموذج التسليم».")}</td></tr>`;
+  $("#ahlTab").querySelectorAll("[data-ahlo]").forEach(b=>b.onclick=()=>{const d=shown[+b.dataset.ahlo];openModal("Handover "+ahlNo(d),ahsForm(d),"AHS "+ahlNo(d));});
+  $("#ahlTab").querySelectorAll("[data-ahle]").forEach(b=>b.onclick=()=>hoOpen(shown[+b.dataset.ahle],false));};
+ $("#ahlQ").oninput=draw;draw();};
 </script>
 </body>
 </html>
