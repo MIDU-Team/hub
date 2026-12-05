@@ -1117,7 +1117,7 @@ function ahsForm(d){const A=(d.lines||[]).filter(l=>l.asset).map(l=>({l,a:D.asse
  <div style="font-size:12px;margin-top:5px"><b>Accessories included:</b> ☐ Charger &nbsp;☐ Bag &nbsp;☐ Mouse &nbsp;☐ Cables &nbsp;☐ Other: ______________________</div>
  <div style="font-size:12px;margin-top:3px"><b>Remarks:</b> ${d.remarks?esc(d.remarks):"_____________________________________________________________________________________"}</div>
  ${afNote("The receiver confirms receiving the asset(s) above in the stated condition, accepts responsibility for their safe use and custody, and will return them to the Logistics Department on request or on leaving the company. Loss or damage must be reported to Logistics immediately.")}
- ${afSig([["RECEIVED BY (EMPLOYEE)",d.party,d.iqama,afD(d.date)],amIssCol("ISSUED BY (LOGISTICS / ASSET MANAGEMENT)",d,afD(d.date)),["REVIEWED &amp; AGREED BY (HR DEPARTMENT)","","",afD(d.date)]],window.STAMP_HANDED||"")}
+ ${afSig([["RECEIVED BY (EMPLOYEE)",d.party,d.iqama,afD(d.date)],amIssCol("ISSUED BY (LOGISTICS / ASSET MANAGEMENT)",d,afD(d.date)),ahrSigCol("REVIEWED &amp; AGREED BY (HR DEPARTMENT)",d,afD(d.date))],window.STAMP_HANDED||"")}
  ${afFoot("LOG-AHS-01","Original: Logistics &nbsp;| &nbsp;Copy: Receiver")}</div>`;}
 /* Employee Clearance Sheet */
 function clearanceHtml(e){const key=e.iqama||e.no;const iss=[];D.docs.filter(d=>!d.cancelled&&(d.type==="MDS"||d.type==="AHS")&&(d.iqama===key||d.iqama===e.no)).forEach(d=>(d.lines||[]).filter(l=>l.asset).forEach(l=>iss.push({l,d})));
@@ -6709,7 +6709,7 @@ clrDoc=function(c){const R=c.rows||[],W=c.wh||[],out=R.filter(r=>!r.ret).length,
  const rows=R.length?R.map((r,i)=>`<tr>${afTd(i+1,"text-align:center")}${afTd("<b>"+esc(r.asset)+"</b>")}${afTd(esc(r.type||""))}${afTd(esc(r.desc||""))}${afTd(esc(r.serial||""))}${afTd(dmy(r.hoDate),"text-align:center")}${afTd(r.ret?"<b>☑</b> Returned":"☐ Not returned")}</tr>`).join(""):`<tr>${afTd("No assets registered to this employee.",'text-align:center;padding:6px" colspan="7')}</tr>`;
  const pend=`<span style="display:inline-block;border:1.5px solid #B42318;color:#B42318;font-size:9px;font-weight:bold;letter-spacing:1px;padding:0 4px;border-radius:3px;margin-left:3px">PENDING</span>`;
  const wh=W.length?`${afBar("WAREHOUSE MATERIALS ISSUED TO THE EMPLOYEE")}<table style="width:100%;border-collapse:collapse"><tr>${afTh("No.","5%")}${afTh("Item ID","13%")}${afTh("Description")}${afTh("Qty","7%")}${afTh("Unit","7%")}${afTh("Dispatch No.","17%")}${afTh("Return Status","20%")}</tr>${W.map((w,i)=>`<tr>${afTd(i+1,"text-align:center")}${afTd("<b>"+esc(w.code)+"</b>")}${afTd(esc(w.desc))}${afTd(esc(w.qty),"text-align:center")}${afTd(esc(w.unit),"text-align:center")}${afTd(esc(w.doc))}${afTd(`<span style="color:#B42318">☐ Not returned</span> ${pend}`)}</tr>`).join("")}</table>`:"";
- const sig=[["EMPLOYEE",c.party,c.iqama,dt],amIssCol("LOGISTICS (ASSET MANAGEMENT)",c,dt),["HR",typeof ES_KAID!=="undefined"?ES_KAID:"",typeof HO_HR_ID!=="undefined"?HO_HR_ID:"",dt]];if(pd)sig.push(["APPROVED BY (PROJECT DIRECTOR)",typeof ES_NAJED!=="undefined"?ES_NAJED:"","",""]);
+ const sig=[["EMPLOYEE",c.party,c.iqama,dt],amIssCol("LOGISTICS (ASSET MANAGEMENT)",c,dt),ahrSigCol("HR",c,dt)];if(pd)sig.push(["APPROVED BY (PROJECT DIRECTOR)",typeof ES_NAJED!=="undefined"?ES_NAJED:"","",""]);
  return `<div class="doc xl" style="font-family:Arial,Helvetica,sans-serif;color:#1B273D;padding:18px 24px">${afHead("EMPLOYEE CLEARANCE SHEET","ASSET MANAGEMENT")}
  <table style="width:100%;border-collapse:collapse;margin-top:6px;font-size:12px"><tr><td style="padding:2px 0;width:50%"><b>Document No.:</b> ${esc(c.no||"")}</td><td><b>Date:</b> ${dt}</td></tr><tr><td style="padding:2px 0"><b>Employee Name:</b> ${esc(c.party||"")}</td><td><b>Employee ID:</b> ${esc(c.iqama||"")}</td></tr></table>
  ${afBar("ASSETS ISSUED TO THE EMPLOYEE")}<table style="width:100%;border-collapse:collapse"><tr>${afTh("No.","4%")}${afTh("Asset ID","10%")}${afTh("Asset Type","16%")}${afTh("Description")}${afTh("Serial No.","15%")}${afTh("Handover<br>Date","11%")}${afTh("Return Status","14%")}</tr>${rows}</table>
@@ -7052,6 +7052,81 @@ function docIssuer(d){if(d&&d.issuer)return d.issuer;if(d&&d.type==="ATS"&&d.by)
  return !saved&&me&&amEditors().length&&amEdit()?me:AM_DEF_ISS;}
 function amIssCol(h,d,dt){const n=docIssuer(d),s=amStaff(n);return [h,n,s.id,dt,true,s.title];}
 {const P=persist;persist=function(...a){try{if(typeof LOCAL!=="undefined"&&LOCAL.connected&&LOCAL.user&&amEditors().length&&amEdit()&&typeof SNAP!=="undefined"){const S=SNAP.docs||{};D.docs.forEach(d=>{if((["AHS","CLR","ATS"].includes(d.type)||(d.type==="MDS"&&(d.lines||[]).some(l=>l.asset)))&&!d.issuer&&S[d.no]===undefined)d.issuer=LOCAL.user;});}}catch(e){console.warn(e);}return P.apply(this,a);};}
+/* ===================== Update 213: HR approval of handover and clearance sheets (Azzam, 5 Dec 2026) =====================
+   Flow: Logistics makes the sheet → the employee signs the paper → the signed scan is attached → "Send to HR" → the HR approver
+   (hub-config.json → "assetHR", default Kaid Alharbi) gets an e-mail, opens Assets Management › "HR approval of asset sheets",
+   looks at the sheet and the signed scan and approves with his PIN (or does not approve, with a reason) → his name, signature
+   and date print in the HR box → the approved sheet is saved as a PDF in 08 Assets Management/Signed copies/<Handover sheets |
+   Clearance sheets>/<yyyy-mm> and linked to the sheet.
+   Option A: HR never writes in the assets folder. The approval is a record of the collection "ahr" (00 System/_data/ahr.json,
+   key = sheet number, for a clearance "number|employee"); the PDF is filed by the Hub of an Assets Management editor the next
+   time it is open. HR needs "View" on 08 Assets Management to see the sheet and the scan. */
+KEYS.ahr=r=>r.no;D.ahr=D.ahr||[];
+if(typeof LOCAL_COLLS!=="undefined"&&!LOCAL_COLLS.includes("ahr"))LOCAL_COLLS.push("ahr");
+if(typeof COLL_AREA!=="undefined")COLL_AREA.ahr="sys";if(typeof XL_NAMES!=="undefined")XL_NAMES.ahr="Asset sheets HR approval";
+const ahrHR=()=>(window.HUB_CFG||{}).assetHR||(typeof ES_KAID!=="undefined"?ES_KAID:"");
+const ahrIsHR=()=>typeof LOCAL==="undefined"||!LOCAL.connected?true:whL(LOCAL.user)===whL(ahrHR());
+const ahrKey=d=>d.type==="CLR"?d.no+"|"+(d.party||""):d.no;
+const ahrRec=k=>(D.ahr||[]).find(r=>r.no===k);
+const ahrDoc=r=>D.docs.find(d=>ahrKey(d)===r.no);
+const ahrLabel=d=>d.type==="CLR"?d.no:sgcNo(d);
+const ahrForm=d=>d.type==="CLR"?clrDoc(d):ahsForm(d);
+function ahrSigCol(h,d,dt){const r=d&&d.no?ahrRec(ahrKey(d)):null;if(r&&r.status==="approved"){const s=amStaff(r.by);return [h,r.by,s.id||(typeof HO_HR_ID!=="undefined"&&whL(r.by)===whL(ahrHR())?HO_HR_ID:""),afD(String(r.at).slice(0,10)),true,s.title];}
+ const n=ahrHR(),s=amStaff(n);return [h,n,s.id||(typeof HO_HR_ID!=="undefined"?HO_HR_ID:""),dt,false,s.title];}
+const ahrCell=d=>{const k=ahrKey(d),r=ahrRec(k),ed=amEdit()&&!(typeof LOCAL!=="undefined"&&LOCAL.readOnly),has=(d.sgAtt||[]).length>0;let h;
+ const btn=ed&&has&&!d.cancelled?`<button class="b sm" data-ahrs="${esc(k)}">✉ ${r?tr("Send again","إعادة الإرسال"):tr("Send to HR","إرسال للموارد البشرية")}</button>`:"";
+ if(r&&r.status==="approved")h=tag("✔ "+tr("HR approved","اعتماد الموارد البشرية")+" "+afD(String(r.at).slice(0,10)).replace(/ /g,""),"g");
+ else if(r&&r.status==="sent")h=tag(tr("Waiting for HR","بانتظار الموارد البشرية"),"a");
+ else if(r&&r.status==="rejected")h=tag(tr("HR: not approved","الموارد البشرية: غير معتمد"),"r")+` <span class="hint">${esc(r.reason||"")}</span> `+btn;
+ else h=btn||(has||d.cancelled?`<span class="hint">—</span>`:`<span class="hint">${tr("attach the signed copy first","أرفق النسخة الموقعة أولاً")}</span>`);
+ return `<span data-ahrc="${esc(k)}">${h}</span>`;};
+document.addEventListener("click",ev=>{const b=ev.target&&ev.target.closest&&ev.target.closest("[data-ahrs]");if(!b)return;ev.preventDefault();if(!amEdit())return toast("👁 "+amMsg());
+ const d=D.docs.find(x=>ahrKey(x)===b.dataset.ahrs);if(!d)return;if(!(d.sgAtt||[]).length)return toast(tr("Attach the signed copy first","أرفق النسخة الموقعة أولاً"));
+ D.ahr=D.ahr||[];let r=ahrRec(ahrKey(d));if(!r){r={no:ahrKey(d)};D.ahr.push(r);}["by","at","reason","filed","pinReset","pinResetBy"].forEach(f=>delete r[f]);
+ Object.assign(r,{doc:d.no,type:d.type,label:ahrLabel(d),party:d.party||"",date:d.date||"",status:"sent",sentAt:new Date().toISOString(),sentBy:apMe()});persist();
+ try{mailSend(ahrHR(),"Approval required: "+ahrLabel(d),[`Your approval is required on <b>${esc(ahrLabel(d))}</b> – ${d.type==="CLR"?"Employee Clearance Sheet":"Asset Handover Sheet"}.`,`Employee: ${esc(d.party||"")} · Date: ${esc(d.date||"")}`,"The copy signed by the employee is attached to the sheet. Open <b>Assets Management › HR approval of asset sheets</b>."],"ahrAppr");}catch(e){console.warn(e);}
+ toast("✉ "+ahrLabel(d)+" – "+tr("sent to","أُرسل إلى")+" "+ahrHR());render();});
+const ahrColAdd=(tabSel,list,noCol)=>{const tb=document.querySelector(tabSel);if(!tb||!tb.rows.length||tb.querySelector("[data-ahrh]"))return;const L=list();if(!L.length)return;
+ [...tb.rows].forEach((r,i)=>{const last=r.cells[r.cells.length-1];if(!last||r.cells.length<3)return;const c=document.createElement(i===0?"th":"td");
+  if(i===0){c.textContent=tr("HR approval","اعتماد الموارد البشرية");c.dataset.ahrh="1";}else{const no=(r.cells[noCol]||{}).textContent.trim(),emp=r.cells[2]?r.cells[2].textContent:"";const M=L.filter(x=>sgcNo(x)===no),d=M.length>1?(M.find(x=>emp.indexOf(x.party||"\u0000")===0)||M[0]):M[0];if(d)c.innerHTML=ahrCell(d);}r.insertBefore(c,last);});};
+{const B=BIND.ahsList;BIND.ahsList=()=>{B();const tb=$("#ahlTab");if(!tb)return;const run=()=>ahrColAdd("#ahlTab",ahlDocs,0);run();new MutationObserver(()=>{if(!tb.querySelector("[data-ahrh]")&&!tb.dataset.ahrBusy){tb.dataset.ahrBusy="1";run();delete tb.dataset.ahrBusy;}}).observe(tb,{childList:true});ahrFileSoon();};}
+{const B=BIND.clr;BIND.clr=()=>{B();ahrColAdd("#clrTab",clrList,0);ahrFileSoon();};}
+VIEWS.ahrAppr=()=>{const hr=ahrIsHR()&&!(typeof LOCAL!=="undefined"&&LOCAL.readOnly),W=(D.ahr||[]).filter(r=>r.status==="sent").sort((a,b)=>String(a.sentAt).localeCompare(String(b.sentAt))),Dn=(D.ahr||[]).filter(r=>r.status!=="sent").sort((a,b)=>String(b.at||"").localeCompare(String(a.at||""))).slice(0,40);
+ const ty=r=>r.type==="CLR"?tag(tr("Clearance","إخلاء طرف"),"a"):tag(tr("Handover","تسليم"),"b"),ast=r=>{const d=ahrDoc(r)||{};return (d.type==="CLR"?(d.rows||[]).map(x=>x.asset):(d.lines||[]).filter(l=>l.asset).map(l=>l.asset)).join(", ");};
+ const sg=r=>{const d=ahrDoc(r),n=d?(d.sgAtt||[]).length:0;return n?`<button class="b l sm" data-sgv="${esc(d.no)}|0">📎 ${tr("Signed copy","النسخة الموقعة")}</button>`:"";};
+ return head(tr("HR approval of asset sheets","اعتماد الموارد البشرية لنماذج الأصول"),tr("Handover and clearance sheets signed by the employee and sent by Logistics. HR opens the sheet and the signed copy, then approves with the PIN.","نماذج التسليم وإخلاء الطرف الموقعة من الموظف والمرسلة من اللوجستيات. تفتح الموارد البشرية النموذج والنسخة الموقعة ثم تعتمد بالرمز السري."))+msgBox+
+ `<div class="card"><h2>${tr("Waiting for HR","بانتظار الموارد البشرية")} (${W.length}) · <span class="hint">${esc(ahrHR())}</span></h2>${W.length?`<table class="t"><tr><th>${tr("Sheet","النموذج")}</th><th>${tr("Sheet No.","رقم النموذج")}</th><th>${tr("Date","التاريخ")}</th><th>${tr("Employee","الموظف")}</th><th>${tr("Assets","الأصول")}</th><th>${tr("Sent by","أرسله")}</th><th></th></tr>
+  ${W.map(r=>`<tr><td>${ty(r)}</td><td class="en"><b>${esc(r.label||r.no)}</b></td><td class="en">${esc(afD(r.date))}</td><td>${esc(r.party||"")}</td><td class="en">${esc(ast(r))}</td><td>${esc(r.sentBy||"")} <span class="hint en">${esc(afD(String(r.sentAt||"").slice(0,10)))}</span></td>
+   <td style="white-space:nowrap"><button class="b sm" data-ahro="${esc(r.no)}">${tr("Open sheet","فتح النموذج")}</button> ${sg(r)}${hr?` <button class="b g sm" data-ahra="${esc(r.no)}">✔ ${tr("Approve","اعتماد")}</button> <button class="b r sm" data-ahrx="${esc(r.no)}">✕ ${tr("Not approve","عدم الاعتماد")}</button>`:""}</td></tr>`).join("")}</table>`:`<p class="hint">${tr("Nothing is waiting.","لا يوجد شيء بالانتظار.")}</p>`}</div>
+ <div class="card"><h2>${tr("Done","المنجز")} (${Dn.length})</h2>${Dn.length?`<table class="t"><tr><th>${tr("Sheet","النموذج")}</th><th>${tr("Sheet No.","رقم النموذج")}</th><th>${tr("Employee","الموظف")}</th><th>${tr("Result","النتيجة")}</th><th>${tr("By","بواسطة")}</th><th>${tr("Date","التاريخ")}</th><th>${tr("Approved PDF","PDF المعتمد")}</th><th></th></tr>
+  ${Dn.map(r=>`<tr><td>${ty(r)}</td><td class="en"><b>${esc(r.label||r.no)}</b></td><td>${esc(r.party||"")}</td><td>${r.status==="approved"?tag(tr("Approved","معتمد"),"g"):tag(tr("Not approved","غير معتمد"),"r")+` <span class="hint">${esc(r.reason||"")}</span>`}</td><td>${esc(r.by||"")}</td><td class="en">${esc(afD(String(r.at||"").slice(0,10)))}</td>
+   <td>${r.status!=="approved"?"—":r.filed?tag("✔ "+tr("saved in Signed copies","محفوظ في النسخ الموقعة"),"g"):tag(tr("will be saved when Logistics opens the Hub","يُحفظ عند فتح اللوجستيات للمنصة"),"a")}</td><td><button class="b sm" data-ahro="${esc(r.no)}">${tr("Open sheet","فتح النموذج")}</button></td></tr>`).join("")}</table>`:`<p class="hint">${tr("No sheet approved yet.","لم يُعتمد أي نموذج بعد.")}</p>`}</div>`;};
+BIND.ahrAppr=()=>{const R=k=>ahrRec(k);
+ document.querySelectorAll("[data-ahro]").forEach(b=>b.onclick=()=>{const r=R(b.dataset.ahro),d=r&&ahrDoc(r);if(!d)return toast(tr("The sheet is not available on this PC (no access to Assets Management).","النموذج غير متاح على هذا الجهاز."));openModal(ahrLabel(d),ahrForm(d),ahrLabel(d));});
+ const act=(k,rej)=>{const r=R(k);if(!r)return;const info=`<p style="margin:0 0 6px"><b>${esc(r.label||r.no)}</b> · ${esc(r.party||"")}</p><p style="margin:0;color:#5B6476">${rej?tr("The sheet goes back to Logistics with your reason.","يعود النموذج للوجستيات مع السبب."):tr("Your name, signature and the date are added to the HR box of the sheet.","يُضاف اسمك وتوقيعك والتاريخ في خانة الموارد البشرية.")}</p>`;
+  apPinDlg((rej?tr("Not approve","عدم اعتماد"):tr("Approve","اعتماد"))+" – "+(r.label||r.no),info,rej,(sig,reason)=>{if(!ahrIsHR())return;Object.assign(r,{status:rej?"rejected":"approved",by:sig.by,at:sig.at,pinReset:sig.pinReset||null,pinResetBy:sig.pinResetBy||null});if(rej)r.reason=reason;else delete r.reason;delete r.filed;persist();
+   try{if(r.sentBy)mailSend(r.sentBy,(rej?"Not approved by HR: ":"Approved by HR: ")+(r.label||r.no),[`<b>${esc(r.label||r.no)}</b> (${esc(r.party||"")}) was <b>${rej?"not approved":"approved"}</b> by ${esc(sig.by)}.`,rej?`Reason: <i>${esc(reason)}</i>`:"The approved sheet is saved in Signed copies when you open the Hub."],r.type==="CLR"?"clr":"ahsList");}catch(e){console.warn(e);}
+   render();toast((rej?"✕ ":"✔ ")+(r.label||r.no));});};
+ document.querySelectorAll("[data-ahra]").forEach(b=>b.onclick=()=>act(b.dataset.ahra,false));document.querySelectorAll("[data-ahrx]").forEach(b=>b.onclick=()=>act(b.dataset.ahrx,true));ahrFileSoon();};
+if(typeof M365_ROLES!=="undefined")Object.keys(M365_ROLES).forEach(r=>{const a=M365_ROLES[r];if(Array.isArray(a)&&(a.includes("assetReg")||r==="hr")&&!a.includes("ahrAppr"))a.push("ahrAppr");});
+if(typeof VIEW_AREA!=="undefined")VIEW_AREA.ahrAppr="am";
+{const N0=NAV;NAV=()=>{const n=N0();if(n.some(x=>x[1]==="ahrAppr"))return n;const it=[1,"ahrAppr","✍","#714B67",tr("HR approval of asset sheets","اعتماد الموارد البشرية")];let i=n.findIndex(x=>x[1]==="atr");if(i<0)i=n.findIndex(x=>x[1]==="clr");if(i<0)i=n.findIndex(x=>x[1]==="assetFind");
+  if(i>-1)n.splice(i+1,0,it);else{const h=n.findIndex(x=>x.length===1&&x.ax);if(h>-1)n.splice(h+1,0,it);else{const hd=[tr("Assets Management","إدارة الأصول")];hd.ax=1;n.push(hd,it);}}return n;};}
+{const V=VIEWS.home;VIEWS.home=()=>{let h=V();try{if(typeof LOCAL!=="undefined"&&LOCAL.connected&&ahrIsHR()){const n=(D.ahr||[]).filter(r=>r.status==="sent").length;if(n){const b=`<div class="banner" style="background:#FFF7ED;border-color:#FDBA74;color:#7C2D12">✍ <b>${n}</b> ${tr("asset sheet(s) are waiting for your HR approval.","نموذج أصول بانتظار اعتمادك.")} <button class="b sm" onclick="go('ahrAppr')">${tr("Open","فتح")}</button></div>`;const i=h.indexOf("<h1");h=i<0?b+h:h.slice(0,i)+b+h.slice(i);}}}catch(e){console.warn(e);}return h;};}
+/* filing: an editor's Hub saves the HR-approved sheet as a PDF in Signed copies and links it to the sheet */
+let AHR_BUSY=false;const AHR_FAIL=new Set();
+function ahrFileSoon(){setTimeout(()=>ahrFile().catch(e=>console.warn("ahr file",e)),1500);}
+async function ahrFile(){if(AHR_BUSY||typeof LOCAL==="undefined"||!LOCAL.connected||LOCAL.readOnly||!LOCAL.uploadDoc||!amEditors().length||!amEdit()||typeof html2pdf==="undefined")return;
+ const r=(D.ahr||[]).find(x=>x.status==="approved"&&!x.filed&&!AHR_FAIL.has(x.no));if(!r)return;const d=ahrDoc(r);if(!d){AHR_FAIL.add(r.no);return;}AHR_BUSY=true;let more=false;
+ try{await Promise.all([docIssuer(d),r.by].map(n=>Promise.resolve(sigLoad(n)).catch(()=>null)));
+  const box=document.createElement("div");box.style.cssText="width:794px;background:#fff";box.innerHTML=ahrForm(d);box.querySelectorAll("img[data-signame]").forEach(im=>{const u=SIG[im.dataset.signame];if(u){im.src=u;im.style.display="block";im.removeAttribute("data-signame");}else im.remove();});box.querySelectorAll("img").forEach(im=>{if(!im.getAttribute("src"))im.remove();});
+  const blob=await html2pdf().set({margin:0,image:{type:"jpeg",quality:0.96},html2canvas:{scale:2,backgroundColor:"#ffffff",scrollY:0},jsPDF:{unit:"mm",format:"a4",orientation:"portrait"}}).from(box).outputPdf("blob");
+  const folder=SGC_DIR[sgcKind(d)]+"/"+String(d.date||today()).slice(0,7),name=(ahrLabel(d)+(d.type==="CLR"&&d.party?" "+d.party:"")).replace(/[\\/:*?"<>|]/g,"_")+" - HR approved.pdf";
+  await LOCAL.uploadDoc(folder,name,new File([blob],name,{type:"application/pdf"}));
+  d.sgAtt=(d.sgAtt||[]).filter(a=>a.name!==name).concat({name,path:folder+"/"+name,at:today(),by:"HR approved – "+r.by});r.filed={at:new Date().toISOString(),path:folder+"/"+name,by:apMe()};persist();more=true;
+  toast("✔ "+ahrLabel(d)+" – "+tr("HR-approved sheet saved in Signed copies","النموذج المعتمد حُفظ في النسخ الموقعة"));if(["ahsList","clr","ahrAppr"].includes(view)&&!document.querySelector("#ov.on"))render();}
+ catch(e){console.warn("ahr file",e);AHR_FAIL.add(r.no);more=true;}finally{AHR_BUSY=false;}if(more)ahrFileSoon();}
+{const B=BIND.home;BIND.home=()=>{B();ahrFileSoon();};}
 </script>
 </body>
 </html>
