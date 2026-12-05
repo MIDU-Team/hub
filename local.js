@@ -7,7 +7,8 @@
 
    Folder layout (update 18 = "area folders", so each area can be shared separately)
      MIDU Hub Data/00 System/_data/            hub-users, choices, whref, emps, assetTypes, items
-     MIDU Hub Data/01 Warehouse & Assets/_data assets, stock, docs        (+ the area's PDFs beside it)
+     MIDU Hub Data/01 Warehouse/_data          stock, docs (GRN / MDS / MRS …)   (+ the area's PDFs beside it)
+     MIDU Hub Data/08 Assets Management/_data  assets, adocs (handover + clearance sheets) – separated from the warehouse folder, Update 203
      MIDU Hub Data/02 Utilities/_data          ut, uitems, rates, dns
      MIDU Hub Data/03 Procurement/_data        prs, cqs, pos, invs, budget
      MIDU Hub Data/05 HR/_data                 punches, areq
@@ -48,16 +49,29 @@ LOCAL.askUser = () => {
   LOCAL.user = n || "Hub user";
 };
 /* ---------- areas ---------- */
-const AREAS = { sys: "00 System", wh: "01 Warehouse & Assets", ut: "02 Utilities", pr: "03 Procurement", hr: "05 HR", mt: "06 Maintenance" };
-const AREA_NAMES = { sys: "System (users, item list, employees)", wh: "Warehouse & Assets", ut: "Utilities & debit notes", pr: "Procurement & Finance", hr: "HR attendance", mt: "Maintenance" };
-const COLL_AREA = { emps: "sys", assetTypes: "sys", items: "sys", assets: "wh", stock: "wh", docs: "wh", uitems: "ut", ut: "ut", rates: "ut", dns: "ut",
+const AREAS = { sys: "00 System", wh: "01 Warehouse", am: "08 Assets Management", ut: "02 Utilities", pr: "03 Procurement", hr: "05 HR", mt: "06 Maintenance" };
+const AREA_NAMES = { sys: "System (users, item list, employees)", wh: "Warehouse", am: "Assets Management", ut: "Utilities & debit notes", pr: "Procurement & Finance", hr: "HR attendance", mt: "Maintenance" };
+const COLL_AREA = { emps: "sys", assetTypes: "sys", items: "sys", assets: "am", stock: "wh", docs: "wh", uitems: "ut", ut: "ut", rates: "ut", dns: "ut",
   prs: "pr", cqs: "pr", pos: "pr", invs: "pr", budget: "pr", punches: "hr", areq: "hr", mcl: "mt", mreq: "mt" };
-const VIEW_AREA = { dashWH: "wh", grn: "wh", mds: "wh", mrs: "wh", asset: "wh", assetReg: "wh", labels: "wh", count: "wh",
+const VIEW_AREA = { dashWH: "wh", grn: "wh", mds: "wh", mrs: "wh", asset: "am", assetReg: "am", labels: "am", count: "wh",
   utDaily: "ut", utRep: "ut", utBC: "ut", utReg: "ut", dashPF: "pr", pr: "pr", cqs: "pr", po: "pr", fin: "pr", capex: "pr",
   dashHR: "hr", att: "hr", dashMT: "mt", mcl: "mt", mreq: "mt" };
 LOCAL.layout = 0; LOCAL.areaOK = {};
 const dataPath = a => LOCAL.layout === 2 ? AREAS[a] + "/_data" : "data";
 const docPath = p => (LOCAL.layout === 2 ? "" : "Documents/") + String(p || "").replace(/^\/+/, "");
+/* Update 203 (5 Dec 2026): "01 Warehouse & Assets" was split into "01 Warehouse" and "08 Assets Management".
+   areaFix turns a path that still starts with the old folder name (stored on older records) into the new place. */
+const AREA_OLD_WH = "01 Warehouse & Assets";
+const AM_SUB = /^(signed copies\/(handover sheets|clearance sheets)|asset files|handover sheets|clearance sheets|06 asset labels|04 asset handover sheets)(\/|$)/i;
+function areaFix(path) {
+  const p = String(path == null ? "" : path).replace(/^\/+/, "");
+  if (p !== AREA_OLD_WH && p.indexOf(AREA_OLD_WH + "/") !== 0) return p;
+  const rest = p.slice(AREA_OLD_WH.length + 1);
+  return (AM_SUB.test(rest) ? AREAS.am : AREAS.wh) + (rest ? "/" + rest : "");
+}
+/* Handover (AHS) and clearance (CLR) sheets are asset documents: on disk they live in 08 Assets Management/_data/adocs.json,
+   in the Hub they stay part of D.docs like before. */
+const isADoc = d => !!d && (d.type === "AHS" || d.type === "CLR");
 LOCAL.isAdmin = () => (LOCAL.roles || []).indexOf("admin") > -1;
 
 async function checkFolder(dir) {
@@ -208,7 +222,7 @@ LOCAL.changeUser = async function () { try { sessionStorage.removeItem("midu-hub
 
 /* ---------- files ---------- */
 async function subDir(path, create) {
-  let d = LOCAL.dir; const parts = String(path).split("/").map(s => s.trim()).filter(Boolean);
+  let d = LOCAL.dir; const parts = areaFix(path).split("/").map(s => s.trim()).filter(Boolean);
   for (let i = 0; i < parts.length; i++) {
     const top = i === 0 && LOCAL.layout === 2 && create !== "force" && Object.values(AREAS).indexOf(parts[0]) > -1;
     try { d = await d.getDirectoryHandle(parts[i], { create: top ? false : !!create }); }
@@ -275,6 +289,13 @@ async function localGetAll() {
     out[n] = Object.values(c.records || {});
     if (AUDIT.indexOf(n) > -1) LOCAL.meta[n] = c.meta || {};
   }
+  if (dirs.am) {                                             // asset documents (handover + clearance sheets) – Update 203
+    let c = (await readJson(dirs.am, "adocs.json")) || emptyColl("adocs");
+    const r = await mergeConflicts(dirs.am, "adocs", c); c = r.main;
+    if (r.merged) { merged += r.merged; c.saved = new Date().toISOString(); await writeFileTo(dirs.am, "adocs.json", JSON.stringify(c)); }
+    const have = new Set((out.docs || []).map(d => d.no));
+    out.docs = (out.docs || []).concat(Object.values(c.records || {}).filter(d => !have.has(d.no)));
+  }
   await histLoad(dirs);
   if (merged) setTimeout(() => toast("✔ " + merged + " " + tr("records merged from a OneDrive conflict copy", "سجل تم دمجه من نسخة تعارض في OneDrive")), 500);
   if (!LOCAL.autoChecked) { LOCAL.autoChecked = true; setTimeout(() => LOCAL.autoBackup().catch(e => console.warn("backup", e)).then(() => LOCAL.xlDaily()).catch(e => console.warn("excel", e)), 2500); }
@@ -291,18 +312,23 @@ function localUpsertMany(payload) {
 }
 async function localUpsertManyNow(payload) {
   if (LOCAL.readOnly) throw new Error("View only — this user cannot save changes.");
-  const now = new Date().toISOString(), result = {}, others = [], hist = {}, renamed = []; let merged = 0;
-  for (const name of Object.keys(payload || {})) {
+  const now = new Date().toISOString(), result = {}, others = [], hist = {}, renamed = [], touched = new Set(); let merged = 0;
+  if (payload && Array.isArray(payload.docs) && payload.docs.some(isADoc)) {         // asset documents go to their own file – Update 203
+    const A = payload.docs.filter(isADoc), W = payload.docs.filter(d => !isADoc(d));
+    payload = Object.assign({}, payload, { adocs: A }); if (W.length) payload.docs = W; else delete payload.docs;
+  }
+  for (const file0 of Object.keys(payload || {})) {
+    const name = file0 === "adocs" ? "docs" : file0;                                   // name = collection in the Hub, file0 = file on disk
     if (!KEYS[name] || name === "uitems" || name === "assetTypes") continue;          // reference lists are read-only here too
-    const area = COLL_AREA[name] || "sys";
+    const area = file0 === "adocs" ? "am" : (COLL_AREA[name] || "sys"); touched.add(area);
     if (LOCAL.layout === 2 && LOCAL.areaOK[area] === false) throw new Error(T("You do not have access to", "ليس لديك صلاحية على") + " \"" + AREAS[area] + "\"");
     let dataDir;
     try { dataDir = await subDir(dataPath(area)); }
     catch (e) { if (LOCAL.layout === 1 && e.name === "NotFoundError") throw new Error(T("The Hub data was reorganised into area folders. Press F5 to reload the Hub.", "تمت إعادة تنظيم بيانات المنصة. اضغط F5 لإعادة التحميل.")); throw e; }
-    const file = (await readJson(dataDir, name + ".json")) || emptyColl(name);
+    const file = (await readJson(dataDir, file0 + ".json")) || emptyColl(file0);
     file.records = file.records || {}; file.meta = file.meta || {};
     SNAP[name] = SNAP[name] || {};
-    payload[name].forEach(rec => {
+    payload[file0].forEach(rec => {
       /* (26 Nov 2026) two PCs saved a NEW document with the same number at the same time: keep both, give ours the next free number */
       /* (3 Dec 2026) …but NOT when it is the same document saved again (e.g. signed with the PIN a few seconds after "Save", before the
          first save had finished on SharePoint): same creation time = same document, so it keeps its number (MDS-20261203-01/-02 case) */
@@ -324,11 +350,11 @@ async function localUpsertManyNow(payload) {
       if (LOCAL.meta[name]) LOCAL.meta[name][k] = file.meta[k];
     });
     file.saved = now;
-    await writeFileTo(dataDir, name + ".json", JSON.stringify(file));
-    payload[name].forEach(rec => SNAP[name][KEYS[name](rec)] = JSON.stringify(rec));
-    result[name] = payload[name].length;
+    await writeFileTo(dataDir, file0 + ".json", JSON.stringify(file));
+    payload[file0].forEach(rec => SNAP[name][KEYS[name](rec)] = JSON.stringify(rec));
+    result[name] = (result[name] || 0) + payload[file0].length;
   }
-  try { xlSchedule([...new Set(Object.keys(result).map(n => COLL_AREA[n] || "sys"))], (payload.ut || []).map(u => String(u.date || "").slice(0, 7)).filter(Boolean)); } catch (e) { console.warn(e); }
+  try { xlSchedule([...touched], (payload.ut || []).map(u => String(u.date || "").slice(0, 7)).filter(Boolean)); } catch (e) { console.warn(e); }
   for (const a of Object.keys(hist)) { try { await histAppend(a, hist[a]); } catch (e) { console.warn("history", e); toast("⚠ " + tr("Saved, but the change history could not be written: ", "تم الحفظ لكن تعذّر تسجيل سجل التغييرات: ") + e.message); } }
   if (renamed.length) { toast("⚠ " + T("The document number was just used on another PC – saved as ", "رقم المستند استُخدم للتو على جهاز آخر – حُفظ باسم ") + renamed.join(", ")); try { if (typeof render === "function") render(); } catch (e) {} }
   if (merged) console.info("stock lines merged with another PC's change:", merged);
@@ -1015,7 +1041,7 @@ async function localSaveBlob(path, name, blob) {
   if (LOCAL.readOnly) throw new Error("View only — this user cannot save files.");
   const d = await subDir(docPath(path), true);
   await writeFileTo(d, name, blob);
-  return { url: URL.createObjectURL(blob), path: "MIDU Hub Data/" + docPath(path) + "/" + name };
+  return { url: URL.createObjectURL(blob), path: "MIDU Hub Data/" + areaFix(docPath(path)) + "/" + name };
 }
 async function localSavePdf(html, name, path) {
   const body = /<body>([\s\S]*)<\/body>/.exec(html), css = /<style>([\s\S]*?)<\/style>/.exec(html);

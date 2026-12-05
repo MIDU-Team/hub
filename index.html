@@ -20,7 +20,7 @@
 <script src="vendor/qrcode.js" defer></script>
 <script src="vendor/midu-label-logo.js" defer></script>
 <script src="m365.js?v=202612052000"></script>
-<script src="local.js?v=202612031500"></script>
+<script src="local.js?v=202612051500"></script>
 <script src="spfolder.js?v=202612021530"></script>
 <style>
 :root{--navy:#1B273D;--navy2:#2C3B57;--blue:#2F6FDE;--green:#1E9E6A;--amber:#D9961A;--red:#D2463C;--teal:#138A8A;--plum:#714B67;--ink:#1E2433;--muted:#5B6476;--line:#DDE2EA;--soft:#F2F4F8;--soft2:#E9EDF4;--bg:#F6F7FA}
@@ -359,7 +359,7 @@ function saved(no,doc,cls=""){msg("ok",`✔ ${tr("Saved","تم الحفظ")}: <b
 /* ============================ NAV ============================ */
 let NAV=()=>[
  [null,"home","⌂","#1B273D",tr("Home","الرئيسية")],
- [tr("Warehouse & Assets","المستودع والأصول")],
+ [tr("Warehouse","المستودع")],
  [1,"dashWH","◧","#1E9E6A",tr("Dashboard","لوحة المعلومات")], [1,"grn","⬇","#1E9E6A",tr("Receive (GRN)","استلام (GRN)")],[1,"mds","⬆","#2F6FDE",tr("Issue (MDS)","صرف (MDS)")],[1,"mrs","↩","#138A8A",tr("Return (MRS)","إرجاع (MRS)")],[1,"asset","＋","#714B67",tr("New asset","أصل جديد")],[1,"assetReg","☷","#714B67",tr("Asset register","سجل الأصول")],[1,"count","☑","#D9961A",tr("Stock count","جرد")],[1,"labels","▦","#714B67",tr("Print asset labels","طباعة ملصقات الأصول")],
  [tr("Utilities","الخدمات (Utilities)")],
  [1,"utRep","◧","#0E7490",tr("Dashboard & reports","لوحة المعلومات والتقارير")],[1,"utDaily","⛽","#0E7490",tr("Daily readings","القراءات اليومية")],[1,"utBC","₪","#0E7490",tr("Back charge & debit notes","إعادة الفوترة وإشعارات المدين")],[1,"utReg","☰","#0E7490",tr("Master back-charge register","السجل الرئيسي لإعادة الفوترة")],
@@ -426,7 +426,7 @@ VIEWS.home=()=>{
   ${M365.can("fin")?`<div class="kpi ${blocked?"warn":""}"><div class="v">${blocked}</div><div class="l">${tr("Invoices blocked (not fully received)","فواتير موقوفة (استلام غير مكتمل)")}</div></div>`:""}
   ${M365.can("att")?`<div class="kpi"><div class="v">${pres}/${D.emps.length}</div><div class="l">${tr("Present today","الحاضرون اليوم")}</div></div>`:""}</div>
  <div class="grid g3">
- ${card("▦","#1E9E6A",tr("Warehouse & Assets","المستودع والأصول"),tr("GRN · MDS · MRS · assets · counts","استلام · صرف · إرجاع · أصول · جرد"),`${tag(D.stock.filter(inS).length+" "+tr("stock lines","سطر مخزون"),"b")}${tag(D.docs.filter(d=>d.date===today()).length+" "+tr("documents today","مستند اليوم"))}`,[["grn",tr("Receive","استلام")],["mds",tr("Issue","صرف")],["mrs",tr("Return","إرجاع")],["asset",tr("New asset","أصل جديد")]])}
+ ${card("▦","#1E9E6A",tr("Warehouse","المستودع"),tr("GRN · MDS · MRS · assets · counts","استلام · صرف · إرجاع · أصول · جرد"),`${tag(D.stock.filter(inS).length+" "+tr("stock lines","سطر مخزون"),"b")}${tag(D.docs.filter(d=>d.date===today()).length+" "+tr("documents today","مستند اليوم"))}`,[["grn",tr("Receive","استلام")],["mds",tr("Issue","صرف")],["mrs",tr("Return","إرجاع")],["asset",tr("New asset","أصل جديد")]])}
  ${card("⛽","#0E7490",tr("Utilities","الخدمات"),tr("Daily → weekly → monthly → back charge → debit note → master","يومي ← أسبوعي ← شهري ← إعادة فوترة ← إشعار مدين ← السجل"),`${tag(utM.length+" "+tr("readings this month","قراءة هذا الشهر"),"b")}${tag(money(utAmt)+" SAR","a")}`,[["utDaily",tr("Daily readings","القراءات اليومية")],["utBC",tr("Back charge","إعادة الفوترة")],["utReg",tr("Register","السجل")]])}
  ${card("✎","#7C3AED",tr("Procurement & Finance","المشتريات والمالية"),tr("PR → CQS → PO / petty cash → invoice → payment","طلب ← مقارنة ← أمر شراء / نثرية ← فاتورة ← سداد"),`${tag(openPR+" "+tr("open PRs","طلبات مفتوحة"),"p")}${tag(blocked+" "+tr("payments on hold","مدفوعات موقوفة"),blocked?"r":"g")}`,[["pr",tr("New PR","طلب جديد")],["cqs","CQS"],["po","PO"],["fin",tr("Finance","المالية")]])}
  ${card("◔","#B45309",tr("CAPEX & OPEX","CAPEX و OPEX"),tr("Budget vs actual by cost center","الميزانية مقابل الفعلي لكل مركز تكلفة"),`${tag("CAPEX "+(capB?Math.round(capA/capB*100)+"%":tr("no budget yet","لا ميزانية")),"a")}${tag("OPEX "+(opB?Math.round(opA/opB*100)+"%":tr("no budget yet","لا ميزانية")),"b")}`,[["capex",tr("Open","فتح")]])}
@@ -526,7 +526,7 @@ async function saveAtt(file,folder,docNo,tag){if(!file)return null;const ext=(fi
  if(M365.signedIn){const url=await M365.uploadDoc(folder,name,file);return {name,path:folder+"/"+name,url,at:today()};}
  return {name,path:"(demo – not saved)",at:today()};}
 async function openAtt(a){if(!a)return;if(a.url)return window.open(a.url,"_blank");if(!(typeof LOCAL!=="undefined"&&LOCAL.connected)||/demo/i.test(a.path||"")){return toast("ℹ "+tr("This file was attached in Demo mode and was not saved. Open the MIDU Hub Data folder, then attach it again.","أُرفق هذا الملف في الوضع التجريبي ولم يُحفظ. افتح مجلد MIDU Hub Data ثم أرفقه مرة أخرى."));}if(typeof LOCAL!=="undefined"&&LOCAL.connected&&LOCAL.readDoc){try{const b=await LOCAL.readDoc(a.path);window.open(URL.createObjectURL(b),"_blank");}catch(e){toast("✖ "+e.message);}}}
-const ATT_DIR={GRN:"01 Warehouse & Assets/01 Signed GRN",MDS:"01 Warehouse & Assets/02 Signed MDS",MRS:"01 Warehouse & Assets/03 Signed MRS"};
+const ATT_DIR={GRN:"01 Warehouse/01 Signed GRN",MDS:"01 Warehouse/02 Signed MDS",MRS:"01 Warehouse/03 Signed MRS"};
 /* signed scans go into a month folder of the document date (update 33) */
 function attDir(type,date){return ATT_DIR[type]+"/"+String(date||today()).slice(0,7);}
 function recentDocs(type){const L=D.docs.filter(d=>d.type===type).slice(-12).reverse();if(!L.length)return "";
@@ -548,7 +548,7 @@ VIEWS.grn=()=>{const w=whOpts();const ref=!!window.WHREF;
  ${fld("gBy",tr("Received by","المستلم"),{req:true,list:"staffL"})}${fld("gRem",tr("Remarks","ملاحظات"),{w:"w2"})}</div></div>
  <div class="card"><h2>${tr("Items","الأصناف")}</h2><div style="overflow:auto"><table class="t" id="gLines"><tr><th style="min-width:300px">${tr("Item – pick a stock line or type a NEW item","الصنف – اختر سطر مخزون أو اكتب صنفاً جديداً")}</th><th>${tr("Stock line","سطر المخزون")}</th><th>${tr("Item code","كود الصنف")}</th><th>${tr("Description","الوصف")}</th><th>${tr("Unit","الوحدة")}</th><th>${tr("Department","القسم")}</th><th style="width:90px">${tr("Qty","الكمية")}</th><th style="width:120px">${tr("Condition","الحالة")}</th><th></th></tr></table></div>
  <div class="btns"><button class="b l" id="gAdd">${tr("+ Add line","+ إضافة سطر")}</button></div></div>
- <div class="card"><h2>${tr("Delivery note and checks","مذكرة التسليم والتحقق")}</h2><div class="fg">${attBox("gAtt",tr("Supplier delivery note, signed (scan or photo) – the Hub adds the electronic stamp","مذكرة تسليم المورد موقعة (مسح أو صورة) – المنصة تضيف الختم الإلكتروني"),tr("PDF or photo. Saved in MIDU Hub Data › 01 Warehouse & Assets › 01 Signed GRN › month.","PDF أو صورة. تُحفظ في MIDU Hub Data › 01 Warehouse & Assets › 01 Signed GRN › الشهر."))}
+ <div class="card"><h2>${tr("Delivery note and checks","مذكرة التسليم والتحقق")}</h2><div class="fg">${attBox("gAtt",tr("Supplier delivery note, signed (scan or photo) – the Hub adds the electronic stamp","مذكرة تسليم المورد موقعة (مسح أو صورة) – المنصة تضيف الختم الإلكتروني"),tr("PDF or photo. Saved in MIDU Hub Data › 01 Warehouse › 01 Signed GRN › month.","PDF أو صورة. تُحفظ في MIDU Hub Data › 01 Warehouse › 01 Signed GRN › الشهر."))}
  <div class="f w2"><label>${tr("Storekeeper checks","تحقق أمين المستودع")} <span class="req">*</span></label>${chk("gC1",tr("Quantities counted and match the delivery note / PO","الكميات معدودة ومطابقة لمذكرة التسليم / أمر الشراء"))}${chk("gC2",tr("Items inspected – condition recorded for each line","تم فحص الأصناف – الحالة مسجلة لكل سطر"))}${chk("gC3",tr("Delivery note signed by the storekeeper (the Hub stamps it when you save)","مذكرة التسليم موقعة من أمين المستودع (المنصة تختمها عند الحفظ)"))}</div></div>
  <div class="btns"><span style="flex:1"></span><button class="b g" id="gSave">${tr("Save receipt","حفظ الاستلام")}</button></div></div>${recentDocs("GRN")}
  ${dl("itemL",[...whLines().map(slLabel),...D.items.filter(i=>!lineFor(i.code)).map(itemLabel)])}${dl("supL",SUPS)}${dl("poL",["PETTY CASH",...new Set(["MBL BC 2601908",...D.docs.filter(d=>d.type==="GRN"&&/^MBL/i.test(d.po||"")).map(d=>d.po)]),...D.pos.filter(p=>(p.kind==="PO"||p.kind==="PC")&&!p.cancelled).map(p=>p.no)])}${dl("spL",WR().sps)}${dl("staffL",[...new Set([...WR().staff.map(s=>s.name),...D.emps.map(e=>e.name)])])}`;};
@@ -745,8 +745,8 @@ BIND.labels=()=>{let shown=[];
   let blob;try{blob=lbPdf().output("blob");}catch(e){return msg("err","PDF: "+esc(e.message));}
   const n=lbList().length,name=`MIDU Asset Labels 60x40 ${today()} (${n}).pdf`;
   const a=document.createElement("a");a.href=URL.createObjectURL(blob);a.download=name;document.body.appendChild(a);a.click();setTimeout(()=>{URL.revokeObjectURL(a.href);a.remove();},4000);
-  let where="";try{if(LOCAL.connected){await LOCAL.uploadDoc("01 Warehouse & Assets/06 Asset Labels",name,blob);where=" · "+tr("copy saved in MIDU Hub Data › 01 Warehouse & Assets › 06 Asset Labels","نسخة محفوظة في MIDU Hub Data › 01 Warehouse & Assets › 06 Asset Labels");}
-   else if(M365.signedIn){await M365.uploadDoc("01 Warehouse & Assets/06 Asset Labels",name,blob);where=" · "+tr("copy saved in Hub Documents","نسخة محفوظة في مستندات المنصة");}}catch(e){console.warn(e);}
+  let where="";try{if(LOCAL.connected){await LOCAL.uploadDoc("08 Assets Management/06 Asset Labels",name,blob);where=" · "+tr("copy saved in MIDU Hub Data › 08 Assets Management › 06 Asset Labels","نسخة محفوظة في MIDU Hub Data › 08 Assets Management › 06 Asset Labels");}
+   else if(M365.signedIn){await M365.uploadDoc("08 Assets Management/06 Asset Labels",name,blob);where=" · "+tr("copy saved in Hub Documents","نسخة محفوظة في مستندات المنصة");}}catch(e){console.warn(e);}
   msg("ok",`✔ ${tr("Downloaded","تم التنزيل")}: <b class="en">${esc(name)}</b> (${n} ${tr("labels","ملصق")})${where}`);};
  draw();queue();};
 
@@ -1713,7 +1713,7 @@ VIEWS.home=()=>{const d=new Date(today()+"T12:00:00Z"),dl=L==="ar"?`${["الأح
  return (GAS&&DBEMPTY?`<div class="banner"><b>${tr("The database is empty.","قاعدة البيانات فارغة.")}</b><button class="b sm" id="loadSample">${tr("Load sample data","تحميل البيانات التجريبية")}</button></div>`:"")+
   dsHead(tr("MIDU Logistics, ","MIDU اللوجستية، ")+dl,(sum||tr("One place for every logistics task.","مكان واحد لكل مهام اللوجستيات."))+". "+tr("Click a figure to open its dashboard, or pick a task below.","اضغط على أي رقم لفتح لوحته، أو اختر مهمة بالأسفل."))+
   `<div class="udg4" style="grid-template-columns:repeat(${Math.min(tiles.length,4)},minmax(0,1fr))">${tiles.join("")}</div><div class="dsg3">
-  ${canWH?mod("▦","#1E9E6A",tr("Warehouse & Assets","المستودع والأصول"),tr("GRN · MDS · MRS · assets · counts","استلام · صرف · إرجاع · أصول · جرد"),[[int(W.stock.length),tr("stock lines","سطر مخزون")],[W.low.length,tr("below minimum","تحت الحد الأدنى"),W.low.length],[W.docsM.length,tr("documents this month","مستند هذا الشهر")]],whChart,goWH,[["grn",tr("Receive","استلام")],["mds",tr("Issue","صرف")],["mrs",tr("Return","إرجاع")],["asset",tr("New asset","أصل جديد")],["assetReg",tr("Asset register","سجل الأصول")],["labels",tr("Labels","الملصقات")]]):""}
+  ${canWH?mod("▦","#1E9E6A",tr("Warehouse","المستودع"),tr("GRN · MDS · MRS · assets · counts","استلام · صرف · إرجاع · أصول · جرد"),[[int(W.stock.length),tr("stock lines","سطر مخزون")],[W.low.length,tr("below minimum","تحت الحد الأدنى"),W.low.length],[W.docsM.length,tr("documents this month","مستند هذا الشهر")]],whChart,goWH,[["grn",tr("Receive","استلام")],["mds",tr("Issue","صرف")],["mrs",tr("Return","إرجاع")],["asset",tr("New asset","أصل جديد")],["assetReg",tr("Asset register","سجل الأصول")],["labels",tr("Labels","الملصقات")]]):""}
   ${canUT?mod("⛽","#0E7490",tr("Utilities","الخدمات"),tr("Daily → weekly → monthly → back charge → debit note","يومي ← أسبوعي ← شهري ← إعادة فوترة ← إشعار مدين"),[[int(U.r.length),tr("readings this month","قراءة هذا الشهر")],[money(U.amt),tr("SAR this month","ريال هذا الشهر")],[int(U.trucks),tr("concrete truck trips","رحلة شاحنة خرسانة")]],utChart,goUT,[["utDaily",tr("Daily readings","القراءات اليومية")],["utBC",tr("Back charge","إعادة الفوترة")],["utReg",tr("Register","السجل")]]):""}
   ${canPF?mod("✎","#7C3AED",tr("Procurement & Finance","المشتريات والمالية"),tr("PR → CQS → PO / petty cash → invoice → payment","طلب شراء ← مقارنة عروض ← أمر شراء / عهدة ← فاتورة ← سداد"),[[P.open.length,tr("open PRs","طلب شراء مفتوح")],[P.blocked.length,tr("invoices blocked","فاتورة موقوفة"),P.blocked.length],[P.capB?Math.round(P.capA/P.capB*100)+"%":"—",tr("CAPEX used","المستخدم من CAPEX")]],pfChart,goPF,[["pr",tr("New PR","طلب شراء جديد")],["cqs",tr("CQS","مقارنة العروض")],["po",tr("PO","أمر الشراء")],["fin",tr("Finance","المالية")],["capex","CAPEX & OPEX"]]):""}
   ${canHR?mod("☺","#BE185D",tr("HR attendance","الحضور"),tr("Face terminals TAT-001…003 (ZKTeco)","أجهزة البصمة TAT-001…003 (ZKTeco)"),[[H.present,tr("present today","حاضر اليوم")],[H.late,tr("late","متأخر"),H.late],[H.absent,tr("absent","غائب"),H.absent]],hrChart,goHR,[["att",tr("Attendance","الحضور")]]):""}
@@ -1727,7 +1727,7 @@ VIEWS.dashWH=()=>{const W=dsWhFig(),m=month(),md=dsMonthDays(m).filter(x=>x<=tod
  const byW={};W.stock.forEach(s=>byW[dsWhName(s.wh)]=(byW[dsWhName(s.wh)]||0)+1);
  const cnt=t=>W.docsM.filter(d=>d.type===t).length;
  const rec=D.docs.filter(d=>!d.cancelled&&whIn(d.wh,site())).slice().sort((a,b)=>(b.date||"").localeCompare(a.date||"")||(b.no||"").localeCompare(a.no||"")).slice(0,10);
- return dsHead(tr("Warehouse & Assets","المستودع والأصول"),`${monthName(m)} · ${W.docsM.length} documents this month, ${W.today} today.`)+
+ return dsHead(tr("Warehouse","المستودع"),`${monthName(m)} · ${W.docsM.length} documents this month, ${W.today} today.`)+
  dsActions([["grn","Receive (GRN)","⬇","#1E9E6A"],["mds","Issue (MDS)","⬆","#2F6FDE"],["mrs","Return (MRS)","↩","#138A8A"],["asset","New asset","＋","#714B67"],["assetReg","Asset register","☷","#714B67"],["stock","Stock on hand","▤","#1E9E6A"],["count","Stock count","☑","#D9961A"],["labels","Print asset labels","▦","#714B67"],["forms","Blank forms","🖨","#2C3B57"]])+
  `<div class="udg4">${dsTile(int(W.as.length),"Assets registered",`${int(W.inUse)} in use · ${int(W.inStock)} in stock`,dsCan("assetReg")?"assetReg":"")}${dsTile(int(W.stock.length),"Stock lines",`${D.items.length} item codes`)}${dsTile(W.low.length,"Items below minimum",W.low.length?"Reorder needed":"All above minimum","",W.low.length)}${dsTile(W.docsM.length,"Documents this month",`${cnt("GRN")} received · ${cnt("MDS")} issued · ${cnt("MRS")} returned`)}</div>
  <div class="udg2">${udCard("Documents per day","Receipts, issues and returns saved this month.",udStack(md,[{k:"GRN",lab:"Received (GRN)",col:"#1E9E6A"},{k:"MDS",lab:"Issued (MDS)",col:"#2F6FDE"},{k:"MRS",lab:"Returned (MRS)",col:"#138A8A"}],(x,k)=>W.docsM.filter(d=>d.date===x&&d.type===k).length,{leg:1}))}
@@ -1945,7 +1945,7 @@ function openModal(title,html,fname){$("#mTitle").textContent=title;$("#mBody").
  $("#mDrive").style.display=GAS?"inline-block":"none";$("#mDrive").textContent=/^(GRN|MDS|MRS)-/.test(fname)?tr("Save unsigned PDF to OneDrive","حفظ PDF غير موقّع في OneDrive"):tr("Save PDF to OneDrive","حفظ PDF في OneDrive");
  $("#mDrive").onclick=()=>{$("#mDrive").disabled=true;GAS.withSuccessHandler(r=>{$("#mDrive").disabled=false;$("#mHint").innerHTML=`✔ ${tr("Saved in OneDrive","حُفظ في OneDrive")}: <a href="${r.url}" target="_blank">${esc(r.path)}</a>`;}).withFailureHandler(e=>{$("#mDrive").disabled=false;toast("✖ "+e.message);}).savePdf(docPage($("#mBody").innerHTML,fname),fname,pdfFolder(fname));};
  $("#mDl").onclick=async()=>{const css=[...document.styleSheets[0].cssRules].filter(r=>r.selectorText&&r.selectorText.startsWith(".doc")).map(r=>r.cssText).join("\n");try{await DLAPI.save({filename:fname+".html",data:`<!DOCTYPE html><html><head><meta charset="utf-8"><title>${fname}</title><style>body{margin:0 auto;width:${/size:\s*A4\s+landscape/i.test($("#mBody").innerHTML)?273:186}mm}@page{size:A4;margin:12mm}${css}</style></head><body>${$("#mBody").innerHTML}<script>${hubFitPages.toString()};window.onload=()=>{try{hubFitPages(document,document.body,12)}catch(e){}window.print()}<\/script></body></html>`});}catch(e){}};}
-function pdfFolder(no){const ym=today().slice(0,7);const p=[[/^GRN-/,"01 Warehouse & Assets/07 Printed forms (unsigned)/GRN/"+ym],[/^MDS-/,"01 Warehouse & Assets/07 Printed forms (unsigned)/MDS/"+ym],[/^MRS-/,"01 Warehouse & Assets/07 Printed forms (unsigned)/MRS/"+ym],[/^AHS-/,"01 Warehouse & Assets/04 Asset Handover Sheets/"+ym],[/^SC-/,"01 Warehouse & Assets/05 Stock Counts"],[/^PR-/,"03 Procurement/01 Purchase Requests/"+ym],[/^CQS-/,"03 Procurement/02 CQS/"+ym],[/^MIDU-PO-/,"03 Procurement/03 Purchase Orders/"+ym],[/^PC-/,"03 Procurement/04 Petty Cash/"+ym],[/^ASP-MIDU-/,"02 Utilities/05 Debit Notes/"+ym],[/^MR-/,"06 Maintenance/02 Maintenance Requests/"+ym],[/^MCL-/,"06 Maintenance/01 Monthly Checklists"],[/^ATT-/,"05 HR/04 Monthly Attendance Reports"],[/^CLR-|^Clearance/,"05 HR/05 Clearances"]].find(([re])=>re.test(no));return p?p[1]:"00 System/Other Documents";}
+function pdfFolder(no){const ym=today().slice(0,7);const p=[[/^GRN-/,"01 Warehouse/07 Printed forms (unsigned)/GRN/"+ym],[/^MDS-/,"01 Warehouse/07 Printed forms (unsigned)/MDS/"+ym],[/^MRS-/,"01 Warehouse/07 Printed forms (unsigned)/MRS/"+ym],[/^AHS-/,"08 Assets Management/04 Asset Handover Sheets/"+ym],[/^SC-/,"01 Warehouse/05 Stock Counts"],[/^PR-/,"03 Procurement/01 Purchase Requests/"+ym],[/^CQS-/,"03 Procurement/02 CQS/"+ym],[/^MIDU-PO-/,"03 Procurement/03 Purchase Orders/"+ym],[/^PC-/,"03 Procurement/04 Petty Cash/"+ym],[/^ASP-MIDU-/,"02 Utilities/05 Debit Notes/"+ym],[/^MR-/,"06 Maintenance/02 Maintenance Requests/"+ym],[/^MCL-/,"06 Maintenance/01 Monthly Checklists"],[/^ATT-/,"05 HR/04 Monthly Attendance Reports"],[/^CLR-|^Clearance/,"05 HR/05 Clearances"]].find(([re])=>re.test(no));return p?p[1]:"00 System/Other Documents";}
 function docPage(html,fname){const css=[...document.styleSheets[0].cssRules].filter(r=>r.selectorText&&r.selectorText.startsWith(".doc")).map(r=>r.cssText).join("\n");return `<!DOCTYPE html><html><head><meta charset="utf-8"><title>${fname}</title><style>body{margin:0}@page{size:A4;margin:12mm}${css}</style></head><body>${html}</body></html>`;}
 function openDoc(d){if(!d)return;if(typeof d==="string"){const no=(d.match(/Document No\.<\/span><b>([^<]+)/)||[,"Document"])[1];return openModal(no,d,no);}if(d.html)return openModal(d.no,d.html,d.no);openModal(d.no,whDoc(d),d.no);}
 function openClearance(e){openModal(tr("Clearance","إخلاء طرف")+" — "+e.name,clearanceHtml(e),"Clearance-"+e.iqama);}
@@ -2063,7 +2063,7 @@ function showHistory(coll,key){const ev=LOCAL.historyOf(coll,key).concat(coll===
   <p class="sub" style="margin-top:10px">${tr("The full history starts with Hub update 18 (Nov 2026). Earlier changes only show the last person who saved.","يبدأ السجل الكامل من التحديث 18 (نوفمبر 2026). التغييرات السابقة تُظهر آخر من حفظ فقط.")}</p></div>`,"");}
 document.addEventListener("click",e=>{const b=e.target.closest&&e.target.closest("[data-hist]");if(!b)return;e.preventDefault();e.stopPropagation();const i=b.dataset.hist.indexOf("|");showHistory(b.dataset.hist.slice(0,i),b.dataset.hist.slice(i+1));},true);
 /* Hub users screen: backups + who sees which area folder */
-const AREA_PLAN=[["00 System","Everyone who uses the Hub","Edit"],["01 Warehouse & Assets","Azzam, Turki, storekeepers (Mazhar)","Edit"],["02 Utilities","Azzam, Turki (Finance: View)","Edit"],["03 Procurement","Azzam, Turki, PD (Najed), Procurement, Finance","Edit"],["05 HR","Azzam only (later HR – Kaid)","Edit"],["06 Maintenance","Azzam, Turki, maintenance staff","Edit"],["Backups","Azzam only","—"],["Signatures","Everyone (prints read it)","View"]];
+const AREA_PLAN=[["00 System","Everyone who uses the Hub","Edit"],["01 Warehouse","Azzam, Turki, storekeepers (Mazhar)","Edit"],["08 Assets Management","Azzam, Turki, storekeepers (Mazhar)","Edit"],["02 Utilities","Azzam, Turki (Finance: View)","Edit"],["03 Procurement","Azzam, Turki, PD (Najed), Procurement, Finance","Edit"],["05 HR","Azzam only (later HR – Kaid)","Edit"],["06 Maintenance","Azzam, Turki, maintenance staff","Edit"],["Backups","Azzam only","—"],["Signatures","Everyone (prints read it)","View"]];
 const USERS_V0=VIEWS.users,USERS_B0=BIND.users;
 VIEWS.users=()=>USERS_V0()+(typeof LOCAL!=="undefined"&&LOCAL.connected?`<div class="card"><h2>${tr("Backups","النسخ الاحتياطي")}</h2>
  <p class="sub" id="bkInfo">⟳</p><button class="b n" id="bkNow">💾 ${tr("Back up now","نسخ احتياطي الآن")}</button> <button class="b l" id="xlNow">📊 ${tr("Update Excel copies now","تحديث نسخ Excel الآن")}</button>
@@ -4573,9 +4573,9 @@ function consPick(){const C=(D.items||[]).filter(i=>i.kind==="Consumable"&&!i.in
 {const V=VIEWS.pr;VIEWS.pr=()=>V().replace('<button class="b l" id="pAdd">',m=>`<button class="b l" id="pPick" style="background:#F5F0FF;border-color:#7C3AED;color:#5B21B6">🧺 ${tr("Pick from consumables list","اختر من قائمة المستهلكات")}</button> `+m);}
 {const B=BIND.pr;BIND.pr=()=>{B&&B();const b=$("#pPick");if(b)b.onclick=consPick;};}
 /* ===================== Update 98: item photos dropped in a folder by item code are picked up automatically (Azzam, 28 Nov 2026) =====================
-   The storekeeper saves a photo as "<item code>.jpg" (or .jpeg / .png) in MIDU Hub Data › 01 Warehouse & Assets › Item Photos
+   The storekeeper saves a photo as "<item code>.jpg" (or .jpeg / .png) in MIDU Hub Data › 01 Warehouse › Item Photos
    (or 00 System › Item Photos). Items without a "photo" in items.json show it with no further step. */
-const IPH_DIRS=["01 Warehouse & Assets/Item Photos","00 System/Item Photos"],IPH_EXT=["jpg","jpeg","png","JPG","JPEG","PNG"];
+const IPH_DIRS=["01 Warehouse/Item Photos","00 System/Item Photos"],IPH_EXT=["jpg","jpeg","png","JPG","JPEG","PNG"];
 itemPhotoUrl=function(code){if(!code)return Promise.resolve(null);if(IPH[code]!==undefined)return IPH[code];const it=item(code);
  if(!it||typeof LOCAL==="undefined"||!LOCAL.connected||!LOCAL.readRootFile)return Promise.resolve(null);
  const paths=it.photo?[it.photo]:IPH_DIRS.flatMap(d=>IPH_EXT.map(x=>d+"/"+code+"."+x));
@@ -5600,10 +5600,10 @@ function rtBind(){const who=()=>(typeof LOCAL!=="undefined"&&LOCAL.user)||"";
    the files are moved. Printed (unsigned) copies keep their own folders. PO receipts / service confirmations and rental months
    can attach the signed delivery note (03 Procurement/Signed copies/Delivery notes & service receipts/<month>). */
 const SG_MAP=[
- ["01 Warehouse & Assets/01 Signed GRN","01 Warehouse & Assets/Signed copies/GRN"],
- ["01 Warehouse & Assets/02 Signed MDS","01 Warehouse & Assets/Signed copies/MDS"],
- ["01 Warehouse & Assets/03 Signed MRS","01 Warehouse & Assets/Signed copies/MRS"],
- ["01 Warehouse & Assets/Stock counts","01 Warehouse & Assets/Signed copies/Stock counts"],
+ ["01 Warehouse/01 Signed GRN","01 Warehouse/Signed copies/GRN"],
+ ["01 Warehouse/02 Signed MDS","01 Warehouse/Signed copies/MDS"],
+ ["01 Warehouse/03 Signed MRS","01 Warehouse/Signed copies/MRS"],
+ ["01 Warehouse/Stock counts","01 Warehouse/Signed copies/Stock counts"],
  ["02 Utilities/05 Signed back charges","02 Utilities/Signed copies/Back charges"],
  ["02 Utilities/06 Signed debit notes","02 Utilities/Signed copies/Debit notes"],
  ["02 Utilities/Delivery notes","02 Utilities/Signed copies/Delivery notes"],
@@ -5616,7 +5616,7 @@ const SG_MAP=[
  ["07 HSE/01 Daily manpower reports","07 HSE/Signed copies/Daily manpower"],
  ["07 HSE/02 Incidents","07 HSE/Signed copies/Incidents"],
  ["07 HSE/03 NCR","07 HSE/Signed copies/NCR"]];
-function sgFix(p){p=String(p==null?"":p);for(const [o,n] of SG_MAP){if(p===o||p.startsWith(o+"/"))return n+p.slice(o.length);}return p;}
+function sgFix(p){p=String(p==null?"":p);if(typeof areaFix==="function")p=areaFix(p);for(const [o,n] of SG_MAP){if(p===o||p.startsWith(o+"/"))return n+p.slice(o.length);}return p;}
 const SG_RCV_DIR=m=>"03 Procurement/Signed copies/Delivery notes & service receipts/"+String(m||today()).slice(0,7);
 {const S=saveAtt;saveAtt=function(file,folder,...r){return S.call(this,file,sgFix(folder),...r);};}
 if(typeof LOCAL!=="undefined"&&LOCAL.uploadDoc){const U=LOCAL.uploadDoc;LOCAL.uploadDoc=function(path,...r){return U.call(this,sgFix(path),...r);};}
@@ -6519,7 +6519,7 @@ hoDocFor=function(a){const e=(a.cust&&emp(a.cust))||null,nm=(e&&e.name)||a.custN
    New screen under Assets Management › Print asset labels: every handover sheet in one list – the AHS documents and the
    MDS issues that carry assets – newest first, with search, signature status, "Open" (the sheet, ready to print) and
    "Edit" (the tick screen of Update 190). View id ahsList, area wh; given to every role that has the Asset register. */
-if(typeof VIEW_AREA!=="undefined")VIEW_AREA.ahsList="wh";
+if(typeof VIEW_AREA!=="undefined")VIEW_AREA.ahsList="am";
 if(typeof M365_ROLES!=="undefined")Object.keys(M365_ROLES).forEach(r=>{const a=M365_ROLES[r];if(Array.isArray(a)&&a.includes("assetReg")&&!a.includes("ahsList"))a.push("ahsList");});
 {const N0=NAV;NAV=()=>{const n=N0();if(n.some(x=>x[1]==="ahsList"))return n;let i=n.findIndex(x=>x[1]==="labels");if(i<0)i=n.findIndex(x=>x[1]==="assetReg");if(i>-1)n.splice(i+1,0,[1,"ahsList","📄","#714B67",tr("Asset handover sheets","نماذج تسليم الأصول")]);return n;};}
 let AHL_Q="";
@@ -6546,7 +6546,7 @@ BIND.ahsList=()=>{let shown=[];const k=typeof esK==="function"?esK("ahs"):null;
    · "Update register" (after saving) puts the returned assets back In Stock with no holder – the Power App button;
    · every saved clearance sheet is listed underneath and can be opened again.
    holdings() no longer counts an asset the register shows as no longer with that person. */
-if(typeof VIEW_AREA!=="undefined")VIEW_AREA.clr="wh";
+if(typeof VIEW_AREA!=="undefined")VIEW_AREA.clr="am";
 if(typeof M365_ROLES!=="undefined")Object.keys(M365_ROLES).forEach(r=>{const a=M365_ROLES[r];if(Array.isArray(a)&&a.includes("assetReg")&&!a.includes("clr"))a.push("clr");});
 {const N0=NAV;NAV=()=>{const n=N0();if(n.some(x=>x[1]==="clr"))return n;let i=n.findIndex(x=>x[1]==="ahsList");if(i<0)i=n.findIndex(x=>x[1]==="assetReg");if(i>-1)n.splice(i+1,0,[1,"clr","✔","#714B67",tr("Clearance sheets","نماذج إخلاء الطرف")]);return n;};}
 {const H=holdings;holdings=function(iq){return H(iq).filter(x=>{if(!x.asset)return true;const a=D.assets.find(y=>y.id===x.asset);if(!a)return true;const e=emp(iq);return a.cust===iq||(e&&(a.cust===e.no||a.cust===e.iqama))||(!a.cust&&a.custName&&a.status!=="In Stock");});};}
@@ -6600,11 +6600,11 @@ BIND.clr=()=>{const L=clrList();document.querySelectorAll("[data-clo]").forEach(
 /* ===================== Update 196: Signed copies on handover and clearance sheets, shown on the asset (Azzam, 5 Dec 2026) =====================
    · Asset handover sheets and Clearance sheets lists: column "Signed copy" – attach the scan / photo of the sheet signed by
      the employee (PDF or image, several allowed) and open it again. Files go to
-     01 Warehouse & Assets/Signed copies/Handover sheets/<yyyy-mm> and …/Clearance sheets/<yyyy-mm>.
+     08 Assets Management/Signed copies/Handover sheets/<yyyy-mm> and …/Clearance sheets/<yyyy-mm>.
      Stored on the document: sgAtt = [{name,path,at,by}] (separate from att, the signed MDS itself).
    · Asset register › Edit: new box "Handover and clearance sheets of this asset" – every sheet that carries the asset,
      with Open and its signed copies, so the signed paper is found from the asset. */
-const SGC_DIR={AHS:"01 Warehouse & Assets/Signed copies/Handover sheets",CLR:"01 Warehouse & Assets/Signed copies/Clearance sheets"};
+const SGC_DIR={AHS:"08 Assets Management/Signed copies/Handover sheets",CLR:"08 Assets Management/Signed copies/Clearance sheets"};
 const sgcKind=d=>d.type==="CLR"?"CLR":"AHS",sgcNo=d=>d.type==="CLR"?d.no:(typeof ahlNo==="function"?ahlNo(d):d.no);
 const sgcHtml=(d,ro)=>{const A=d.sgAtt||[];return `<span data-sgc="${esc(d.no)}" style="display:inline-flex;flex-wrap:wrap;gap:4px;align-items:center">${A.map((a,i)=>`<button class="b sm" data-sgv="${esc(d.no)}|${i}" title="${esc(a.name||"")}">📎 ${tr("Signed","موقّع")}${A.length>1?" "+(i+1):""}</button>`).join("")}${ro||d.cancelled?(A.length?"":`<span class="hint">—</span>`):`<label class="b l sm" style="cursor:pointer;margin:0">${A.length?"＋":"⬆ "+tr("Attach signed copy","إرفاق النسخة الموقعة")}<input type="file" data-sgu="${esc(d.no)}" accept=".pdf,.jpg,.jpeg,.png,image/*" style="display:none"></label>`}</span>`;};
 document.addEventListener("click",ev=>{const b=ev.target&&ev.target.closest&&ev.target.closest("[data-sgv]");if(!b)return;const [no,i]=b.dataset.sgv.split("|"),d=D.docs.find(x=>x.no===no);if(d)openAtt((d.sgAtt||[])[+i]);});
@@ -6666,9 +6666,9 @@ window.addEventListener("hashchange",()=>{if($("#scOv")&&view!=="assetReg")scanC
 /* ===================== Update 198: Photos and files attached to an asset (Azzam, 5 Dec 2026) =====================
    Step 5 of moving Assets Management off the Power App (its "Attachments" box). Asset register › Edit: box
    "Photos and files of this asset" – add photos, invoices, warranty cards, Istimara copies … (several at once), open them,
-   remove one from the list. Files go to 01 Warehouse & Assets/Asset files/<Asset ID>/ in MIDU Hub Data.
+   remove one from the list. Files go to 08 Assets Management/Asset files/<Asset ID>/ in MIDU Hub Data.
    Stored on the asset: files = [{name,path,at,by}]. Removing only takes the file off the asset; the file stays in the folder. */
-const AFL_DIR="01 Warehouse & Assets/Asset files";
+const AFL_DIR="08 Assets Management/Asset files";
 const aflHtml=(a,ro)=>{const F=a.files||[];return `<h2>${tr("Photos and files of this asset","صور وملفات هذا الأصل")} (${F.length})</h2>${F.length?`<div style="display:flex;flex-wrap:wrap;gap:8px;margin-bottom:10px">${F.map((f,i)=>`<span style="display:inline-flex;align-items:center;gap:4px;border:1px solid #e5e7eb;border-radius:8px;padding:3px 6px"><button class="b sm" data-aflv="${i}" title="${esc((f.at||"")+" "+(f.by||""))}">${/\.(jpe?g|png|gif|webp|heic)$/i.test(f.name||"")?"🖼":"📎"} ${esc(f.name||"file")}</button>${ro?"":`<button class="b r sm" data-aflx="${i}" title="${tr("Remove from this asset","إزالة من هذا الأصل")}">✕</button>`}</span>`).join("")}</div>`:`<p class="hint">${tr("Nothing attached yet.","لا يوجد مرفقات بعد.")}</p>`}
  ${ro?"":`<label class="b l" style="cursor:pointer">⬆ ${tr("Add photos / files","إضافة صور / ملفات")}<input type="file" id="aflIn" multiple accept=".pdf,.jpg,.jpeg,.png,.heic,.webp,.xlsx,.docx,image/*" style="display:none"></label> <span class="hint" id="aflSt"></span>`}`;};
 {const B=BIND.assetReg;BIND.assetReg=()=>{B();const ed=$("#arEd");if(!ed)return;
@@ -6855,16 +6855,20 @@ async function paPdf(html,name,dir,date){try{if(typeof html2pdf==="undefined")th
   const u=URL.createObjectURL(blob);window.open(u,"_blank");toast(saved?"✔ "+tr("PDF created and saved in","تم إنشاء PDF وحفظه في")+" "+folder:"ℹ "+tr("PDF created (Demo mode – not saved in the folder)","تم إنشاء PDF (وضع تجريبي – لم يُحفظ في المجلد)"));return saved?folder+"/"+name+".pdf":"";}
  catch(e){msg("err","✖ "+(e.message||e));return "";}}
 {const O=hoOpen;hoOpen=function(d,isNew,aid){const r=O.apply(this,arguments);try{const go_=$("#hoGo"),sv=$("#hoSv");if(go_&&!$("#hoPdf")){go_.insertAdjacentHTML("afterend",`<button id="hoPdf" style="${go_.getAttribute("style")}">${tr("Create PDF","إنشاء PDF")}</button>`);
-   $("#hoPdf").onclick=async()=>{if(sv)sv.click();await new Promise(z=>setTimeout(z,300));const doc=D.docs.find(x=>x.no===d.no)||d;await paPdf(ahsForm(doc),hoNo(doc),"01 Warehouse & Assets/Handover Sheets",doc.date);};}}catch(e){}return r;};}
+   $("#hoPdf").onclick=async()=>{if(sv)sv.click();await new Promise(z=>setTimeout(z,300));const doc=D.docs.find(x=>x.no===d.no)||d;await paPdf(ahsForm(doc),hoNo(doc),"08 Assets Management/Handover Sheets",doc.date);};}}catch(e){}return r;};}
 /* Clearance screen: Create Clearance PDF and Back, as in the app */
 {const B=BIND.clr;BIND.clr=()=>{B();const add=()=>{const sv=$("#clSave");if(!sv||$("#clPdf"))return;sv.insertAdjacentHTML("afterend",` <button class="b p" id="clPdf">${tr("Create Clearance PDF","إنشاء PDF للإخلاء")}</button> <button class="b l" id="clBack">${tr("Back","رجوع")}</button>`);
-   $("#clBack").onclick=()=>go("assetReg");$("#clPdf").onclick=async()=>{const c=clrBuild();if(!c)return msg("err",tr("Pick an employee first","اختر موظفاً أولاً"));await paPdf(clrDoc(c),c.no+"-"+String(c.party||"").trim().replace(/\s+/g,"_"),"01 Warehouse & Assets/Clearance Sheets",c.date);};};
+   $("#clBack").onclick=()=>go("assetReg");$("#clPdf").onclick=async()=>{const c=clrBuild();if(!c)return msg("err",tr("Pick an employee first","اختر موظفاً أولاً"));await paPdf(clrDoc(c),c.no+"-"+String(c.party||"").trim().replace(/\s+/g,"_"),"08 Assets Management/Clearance Sheets",c.date);};};
   add();const bx=$("#clBody");if(bx)new MutationObserver(add).observe(bx,{childList:true});};}
 
 /* ===== Update 202: handover sheet – one signature only =====
    The Logistics signature is printed in the signature table (as in the Power App), so the separate
    "ELECTRONIC SIGNATURES" block is no longer added to handover sheets and no PIN / HR e-sign request is started for them. */
 {const k=esK("ahs");if(k)k.applies=()=>false;const P=esPanel;esPanel=function(k,o){return k&&k.id==="ahs"?"":P.apply(this,arguments);};}
+/* ===================== Update 203: Assets Management has its own folder in MIDU Hub Data (Azzam, 5 Dec 2026) =====================
+   "01 Warehouse & Assets" is now "01 Warehouse" (stock, GRN / MDS / MRS, counts) and the asset register, handover and
+   clearance sheets with their PDFs, signed copies, asset files and labels are in "08 Assets Management" (local.js: AREAS.am,
+   assets.json + adocs.json; areaFix opens paths stored with the old folder name). The dashboard is titled "Warehouse". */
 </script>
 </body>
 </html>
