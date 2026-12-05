@@ -6860,6 +6860,11 @@ async function paPdf(html,name,dir,date){try{if(typeof html2pdf==="undefined")th
 {const B=BIND.clr;BIND.clr=()=>{B();const add=()=>{const sv=$("#clSave");if(!sv||$("#clPdf"))return;sv.insertAdjacentHTML("afterend",` <button class="b p" id="clPdf">${tr("Create Clearance PDF","إنشاء PDF للإخلاء")}</button> <button class="b l" id="clBack">${tr("Back","رجوع")}</button>`);
    $("#clBack").onclick=()=>go("assetReg");$("#clPdf").onclick=async()=>{const c=clrBuild();if(!c)return msg("err",tr("Pick an employee first","اختر موظفاً أولاً"));await paPdf(clrDoc(c),c.no+"-"+String(c.party||"").trim().replace(/\s+/g,"_"),"01 Warehouse & Assets/Clearance Sheets",c.date);};};
   add();const bx=$("#clBody");if(bx)new MutationObserver(add).observe(bx,{childList:true});};}
+
+/* ===== Update 202: handover sheet – one signature only =====
+   The Logistics signature is printed in the signature table (as in the Power App), so the separate
+   "ELECTRONIC SIGNATURES" block is no longer added to handover sheets and no PIN / HR e-sign request is started for them. */
+{const k=esK("ahs");if(k)k.applies=()=>false;const P=esPanel;esPanel=function(k,o){return k&&k.id==="ahs"?"":P.apply(this,arguments);};}
 </script>
 </body>
 </html>
