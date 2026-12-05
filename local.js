@@ -568,7 +568,11 @@ const XL_NUM = new Set(["min", "price", "rate", "paid", "CAPEX", "OPEX", "qty", 
 const xlCell = v => v === undefined || v === null ? "" : typeof v === "object" ? JSON.stringify(v) : v;
 const xlNorm = (f, v) => { if (v === undefined || v === null) return ""; if (XL_NUM.has(f)) { if (v === "") return ""; const n = +v; return isNaN(n) ? String(v).trim() : n; } return String(v).trim(); };
 const xlKeyOf = (c, r) => String(KEYS[c](r));
-const xlRows = (data, c) => data === (typeof D !== "undefined" ? D : null) && typeof rowsOf === "function" ? rowsOf(c) : (Array.isArray(data[c]) ? data[c] : Object.entries(data[c] || {}).map(([cc, v]) => Object.assign({ cc }, v)));
+const xlRows0 = (data, c) => data === (typeof D !== "undefined" ? D : null) && typeof rowsOf === "function" ? rowsOf(c) : (Array.isArray(data[c]) ? data[c] : Object.entries(data[c] || {}).map(([cc, v]) => Object.assign({ cc }, v)));
+/* Update 206: the warehouse workbook lists only warehouse documents; handover + clearance sheets go to the Assets Management workbook */
+const xlRows = (data, c) => c === "adocs" ? xlRows0(data, "docs").filter(isADoc) : c === "docs" ? xlRows0(data, "docs").filter(d => !isADoc(d)) : xlRows0(data, c);
+COLL_AREA.adocs = "am"; XL_NAMES.adocs = "Handover and clearance"; XL_LINES.adocs = "no";
+XL_COLS.adocs = [["no", "Sheet No"], ["type", "Type"], ["date", "Date"], ["dtype", "Handover type"], ["party", "Employee"], ["iqama", "Employee ID"], ["dept", "Department"], ["wh", "Warehouse"], ["loc", "Location"], ["mat", "Warehouse materials"], ["matText", "Outstanding materials"], ["updated", "Register updated"], ["remarks", "Remarks"]];
 
 /* ---------------- small zip / sheet helpers ---------------- */
 const xlColName = n => { let s = ""; while (n > 0) { const m = (n - 1) % 26; s = String.fromCharCode(65 + m) + s; n = Math.floor((n - 1) / 26); } return s; };

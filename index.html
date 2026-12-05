@@ -20,7 +20,7 @@
 <script src="vendor/qrcode.js" defer></script>
 <script src="vendor/midu-label-logo.js" defer></script>
 <script src="m365.js?v=202612052000"></script>
-<script src="local.js?v=202612051500"></script>
+<script src="local.js?v=202612051700"></script>
 <script src="spfolder.js?v=202612021530"></script>
 <style>
 :root{--navy:#1B273D;--navy2:#2C3B57;--blue:#2F6FDE;--green:#1E9E6A;--amber:#D9961A;--red:#D2463C;--teal:#138A8A;--plum:#714B67;--ink:#1E2433;--muted:#5B6476;--line:#DDE2EA;--soft:#F2F4F8;--soft2:#E9EDF4;--bg:#F6F7FA}
@@ -1674,8 +1674,8 @@ const DS_CSS=`<style>.dsgo{cursor:pointer;transition:box-shadow .15s,border-colo
 const dsTable=(cols,rows,empty)=>rows.length?`<table class="udt"><tr>${cols.map(c=>`<th${c[1]?' class="n"':""}>${c[0]}</th>`).join("")}</tr>${rows.join("")}</table>`:`<div class="dsempty">${empty||tr("Nothing to show.","لا يوجد ما يُعرض.")}</div>`;
 /* ---------- figures per category ---------- */
 function dsWhFig(){const s=site(),inS=x=>whIn(x.wh,s),m=month();
- const low=D.items.filter(i=>i.min>0&&totalStock(i.code)<i.min),docsM=D.docs.filter(d=>d.date&&d.date.startsWith(m)&&inS(d)&&!d.cancelled),as=D.assets.filter(inS);
- return {low,docsM,as,stock:D.stock.filter(inS),today:D.docs.filter(d=>d.date===today()&&inS(d)&&!d.cancelled).length,inUse:as.filter(a=>dsAst(a)==="In Use").length,inStock:as.filter(a=>dsAst(a)==="In Stock").length};}
+ const low=D.items.filter(i=>i.min>0&&totalStock(i.code)<i.min),WD=D.docs.filter(d=>d.type!=="AHS"&&d.type!=="CLR"),docsM=WD.filter(d=>d.date&&d.date.startsWith(m)&&inS(d)&&!d.cancelled),as=D.assets.filter(inS);
+ return {low,docsM,as,stock:D.stock.filter(inS),today:WD.filter(d=>d.date===today()&&inS(d)&&!d.cancelled).length,inUse:as.filter(a=>dsAst(a)==="In Use").length,inStock:as.filter(a=>dsAst(a)==="In Stock").length};}
 function dsUtFig(){const m=month(),r=D.ut.filter(u=>u.date.startsWith(m)),dz=r.filter(u=>/diesel/i.test(u.type));
  return {m,r,amt:r.reduce((a,u)=>a+u.qty*utRate(u.type).rate,0),diesel:dz.reduce((a,u)=>a+u.qty,0),trucks:r.filter(u=>u.type==="Concrete trucks").reduce((a,u)=>a+u.qty,0),last:r.map(u=>u.date).sort().pop(),out:D.dns.reduce((a,d)=>a+dnTotal(d)-(d.paid||0),0),openDN:D.dns.filter(d=>dnTotal(d)-(d.paid||0)>0.5).length};}
 function dsPfFig(){const m=month(),open=D.prs.filter(p=>prStage(p)>=0&&prStage(p)<4),blocked=D.invs.filter(i=>!i.paid&&!poFull(D.pos.find(p=>p.no===i.po)||{lines:[]})),unpaid=D.invs.filter(i=>!i.paid);
@@ -1689,9 +1689,9 @@ const HOME_AR_MON=["يناير","فبراير","مارس","أبريل","مايو
 const HOME_AR_STAGE={"Deleted":"محذوف","Draft (not sent)":"مسودة (لم يُرسل)","Not approved by PD":"غير معتمد من مدير المشروع","PD approved, not sent":"معتمد ولم يُرسل","Paid":"مدفوع","Invoiced":"مفوتر","Received":"مستلم","PO issued":"صدر أمر الشراء","CQS approved":"اعتُمدت المقارنة","CQS in progress":"المقارنة قيد التنفيذ","PD approved":"اعتمده مدير المشروع","Waiting PD approval":"بانتظار اعتماد مدير المشروع"};
 VIEWS.home=()=>{const d=new Date(today()+"T12:00:00Z"),dl=L==="ar"?`${["الأحد","الاثنين","الثلاثاء","الأربعاء","الخميس","الجمعة","السبت"][d.getUTCDay()]} ${d.getUTCDate()} ${HOME_AR_MON[d.getUTCMonth()]} ${d.getUTCFullYear()}`:`${["Sunday","Monday","Tuesday","Wednesday","Thursday","Friday","Saturday"][d.getUTCDay()]} ${d.getUTCDate()} ${DS_MON[d.getUTCMonth()]} ${d.getUTCFullYear()}`;
  const W=dsWhFig(),U=dsUtFig(),P=dsPfFig(),H=dsHrFig(),M=dsMtFig();
- const canWH=["dashWH","grn","mds","mrs","asset","assetReg","count","labels"].some(dsCan),canUT=dsCan("utRep")||dsCan("utDaily"),canPF=["dashPF","pr","cqs","po","fin","capex"].some(dsCan),canHR=dsCan("att")||dsCan("dashHR"),canMT=["dashMT","mcl","mreq"].some(dsCan);
+ const canWH=["dashWH","grn","mds","mrs","count","stock"].some(dsCan),canAM=["asset","assetReg","labels","ahsList","clr"].some(dsCan),goAM=dsCan("assetReg")?"assetReg":"",canUT=dsCan("utRep")||dsCan("utDaily"),canPF=["dashPF","pr","cqs","po","fin","capex"].some(dsCan),canHR=dsCan("att")||dsCan("dashHR"),canMT=["dashMT","mcl","mreq"].some(dsCan);
  const goWH=dsCan("dashWH")?"dashWH":"",goPF=dsCan("dashPF")?"dashPF":"",goHR=dsCan("dashHR")?"dashHR":"",goMT=dsCan("dashMT")?"dashMT":"",goUT=dsCan("utRep")?"utRep":"";
- const tiles=[canWH&&dsTile(int(W.as.length),tr("Assets registered","أصول مسجلة"),tr(`${int(W.inUse)} in use · ${int(W.inStock)} in stock`,`${int(W.inUse)} قيد الاستخدام · ${int(W.inStock)} في المخزن`),goWH),
+ const tiles=[canAM&&dsTile(int(W.as.length),tr("Assets registered","أصول مسجلة"),tr(`${int(W.inUse)} in use · ${int(W.inStock)} in stock`,`${int(W.inUse)} قيد الاستخدام · ${int(W.inStock)} في المخزن`),goAM),
   canWH&&dsTile(W.low.length,tr("Items below minimum","أصناف تحت الحد الأدنى"),tr(`${int(W.stock.length)} stock lines`,`${int(W.stock.length)} سطر مخزون`),goWH,W.low.length),
   canUT&&dsTile(int(U.diesel)+" <small><b>LTR</b></small>",tr("Diesel this month","الديزل هذا الشهر"),U.last?tr(`${int(U.r.length)} readings, up to ${+U.last.slice(8)} ${DS_MON[+U.last.slice(5,7)-1]}`,`${int(U.r.length)} قراءة، حتى ${+U.last.slice(8)} ${HOME_AR_MON[+U.last.slice(5,7)-1]}`):tr("No readings yet","لا توجد قراءات بعد"),goUT),
   canUT&&dsTile(money(U.out),tr("Back charge outstanding (SAR)","إعادة فوترة غير محصّلة (ريال)"),tr(`${U.openDN} debit notes open`,`${U.openDN} إشعار مدين مفتوح`),dsCan("utReg")?"utReg":goUT),
@@ -1703,6 +1703,7 @@ VIEWS.home=()=>{const d=new Date(today()+"T12:00:00Z"),dl=L==="ar"?`${["الأح
  const md=dsMonthDays(month()).filter(x=>x<=today());
  const whChart=udStack(md,[{k:"GRN",lab:tr("Received","استلام"),col:"#1E9E6A"},{k:"MDS",lab:tr("Issued","صرف"),col:"#2F6FDE"},{k:"MRS",lab:tr("Returned","إرجاع"),col:"#138A8A"}],(x,k)=>W.docsM.filter(d=>d.date===x&&d.type===k).length,{h:120,leg:1});
  const utChart=udStack(md,[{k:"g",lab:tr("Generators","المولدات"),col:"#5B6876"},{k:"e",lab:tr("Equipment","المعدات"),col:"#C9A227"}],(x,k)=>U.r.filter(u=>u.date===x&&(k==="g"?u.type==="Generators diesel":u.type==="Equipment diesel")).reduce((a,u)=>a+u.qty,0),{h:120,leg:1});
+ const amSt={};W.as.forEach(x=>{const s=dsAst(x);amSt[s]=(amSt[s]||0)+1;});const amChart=udHbar(Object.keys(amSt).sort((x,y)=>amSt[y]-amSt[x]).slice(0,5).map(s=>({lab:s,v:amSt[s],col:"#714B67"})),tr("assets","أصل"));
  const hrDays=dsLastDays(14),hrA={};hrDays.forEach(x=>hrA[x]=attDay(x));
  const hrChart=udStack(hrDays,[{k:"p",lab:tr("Present","حاضر"),col:"#1E9E6A"},{k:"l",lab:tr("Late","متأخر"),col:"#D9961A"},{k:"a",lab:tr("Absent","غائب"),col:"#D2463C"}],(x,k)=>hrA[x].filter(y=>k==="l"?y.late:k==="a"?["absent","absentPending"].includes(y.st):(y.in&&!y.late)).length,{h:120,leg:1});
  const prSt={};D.prs.filter(p=>prStage(p)>=0).forEach(p=>{const s=dsPrStage(prStage(p));prSt[s]=(prSt[s]||0)+1;});const prStT=s=>L==="ar"?(HOME_AR_STAGE[s]||s):s;
@@ -1713,7 +1714,8 @@ VIEWS.home=()=>{const d=new Date(today()+"T12:00:00Z"),dl=L==="ar"?`${["الأح
  return (GAS&&DBEMPTY?`<div class="banner"><b>${tr("The database is empty.","قاعدة البيانات فارغة.")}</b><button class="b sm" id="loadSample">${tr("Load sample data","تحميل البيانات التجريبية")}</button></div>`:"")+
   dsHead(tr("MIDU Logistics, ","MIDU اللوجستية، ")+dl,(sum||tr("One place for every logistics task.","مكان واحد لكل مهام اللوجستيات."))+". "+tr("Click a figure to open its dashboard, or pick a task below.","اضغط على أي رقم لفتح لوحته، أو اختر مهمة بالأسفل."))+
   `<div class="udg4" style="grid-template-columns:repeat(${Math.min(tiles.length,4)},minmax(0,1fr))">${tiles.join("")}</div><div class="dsg3">
-  ${canWH?mod("▦","#1E9E6A",tr("Warehouse","المستودع"),tr("GRN · MDS · MRS · assets · counts","استلام · صرف · إرجاع · أصول · جرد"),[[int(W.stock.length),tr("stock lines","سطر مخزون")],[W.low.length,tr("below minimum","تحت الحد الأدنى"),W.low.length],[W.docsM.length,tr("documents this month","مستند هذا الشهر")]],whChart,goWH,[["grn",tr("Receive","استلام")],["mds",tr("Issue","صرف")],["mrs",tr("Return","إرجاع")],["asset",tr("New asset","أصل جديد")],["assetReg",tr("Asset register","سجل الأصول")],["labels",tr("Labels","الملصقات")]]):""}
+  ${canWH?mod("▦","#1E9E6A",tr("Warehouse","المستودع"),tr("GRN · MDS · MRS · stock · counts","استلام · صرف · إرجاع · مخزون · جرد"),[[int(W.stock.length),tr("stock lines","سطر مخزون")],[W.low.length,tr("below minimum","تحت الحد الأدنى"),W.low.length],[W.docsM.length,tr("documents this month","مستند هذا الشهر")]],whChart,goWH,[["grn",tr("Receive","استلام")],["mds",tr("Issue","صرف")],["mrs",tr("Return","إرجاع")],["stock",tr("Stock on hand","المخزون")],["count",tr("Stock count","الجرد")]]):""}
+  ${canAM?mod("☷","#714B67",tr("Assets Management","إدارة الأصول"),tr("Asset register · handover · clearance · labels","سجل الأصول · تسليم · إخلاء طرف · ملصقات"),[[int(W.as.length),tr("assets registered","أصل مسجل")],[int(W.inUse),tr("in use","قيد الاستخدام")],[int(W.inStock),tr("in stock","في المخزن")]],amChart,"",[["assetReg",tr("Asset register","سجل الأصول")],["asset",tr("New asset","أصل جديد")],["ahsList",tr("Handover sheets","نماذج التسليم")],["clr",tr("Clearance","إخلاء الطرف")],["labels",tr("Labels","الملصقات")]]):""}
   ${canUT?mod("⛽","#0E7490",tr("Utilities","الخدمات"),tr("Daily → weekly → monthly → back charge → debit note","يومي ← أسبوعي ← شهري ← إعادة فوترة ← إشعار مدين"),[[int(U.r.length),tr("readings this month","قراءة هذا الشهر")],[money(U.amt),tr("SAR this month","ريال هذا الشهر")],[int(U.trucks),tr("concrete truck trips","رحلة شاحنة خرسانة")]],utChart,goUT,[["utDaily",tr("Daily readings","القراءات اليومية")],["utBC",tr("Back charge","إعادة الفوترة")],["utReg",tr("Register","السجل")]]):""}
   ${canPF?mod("✎","#7C3AED",tr("Procurement & Finance","المشتريات والمالية"),tr("PR → CQS → PO / petty cash → invoice → payment","طلب شراء ← مقارنة عروض ← أمر شراء / عهدة ← فاتورة ← سداد"),[[P.open.length,tr("open PRs","طلب شراء مفتوح")],[P.blocked.length,tr("invoices blocked","فاتورة موقوفة"),P.blocked.length],[P.capB?Math.round(P.capA/P.capB*100)+"%":"—",tr("CAPEX used","المستخدم من CAPEX")]],pfChart,goPF,[["pr",tr("New PR","طلب شراء جديد")],["cqs",tr("CQS","مقارنة العروض")],["po",tr("PO","أمر الشراء")],["fin",tr("Finance","المالية")],["capex","CAPEX & OPEX"]]):""}
   ${canHR?mod("☺","#BE185D",tr("HR attendance","الحضور"),tr("Face terminals TAT-001…003 (ZKTeco)","أجهزة البصمة TAT-001…003 (ZKTeco)"),[[H.present,tr("present today","حاضر اليوم")],[H.late,tr("late","متأخر"),H.late],[H.absent,tr("absent","غائب"),H.absent]],hrChart,goHR,[["att",tr("Attendance","الحضور")]]):""}
@@ -1726,14 +1728,12 @@ VIEWS.dashWH=()=>{const W=dsWhFig(),m=month(),md=dsMonthDays(m).filter(x=>x<=tod
  const SC={"In Use":"#2F6FDE","In Stock":"#1E9E6A","Under Maintenance":"#D9961A","Damaged":"#D2463C","Lost":"#7F1D1D","Disposed":"#9AA6B8"};
  const byW={};W.stock.forEach(s=>byW[dsWhName(s.wh)]=(byW[dsWhName(s.wh)]||0)+1);
  const cnt=t=>W.docsM.filter(d=>d.type===t).length;
- const rec=D.docs.filter(d=>!d.cancelled&&whIn(d.wh,site())).slice().sort((a,b)=>(b.date||"").localeCompare(a.date||"")||(b.no||"").localeCompare(a.no||"")).slice(0,10);
+ const rec=D.docs.filter(d=>!d.cancelled&&d.type!=="AHS"&&d.type!=="CLR"&&whIn(d.wh,site())).slice().sort((a,b)=>(b.date||"").localeCompare(a.date||"")||(b.no||"").localeCompare(a.no||"")).slice(0,10);
  return dsHead(tr("Warehouse","المستودع"),`${monthName(m)} · ${W.docsM.length} documents this month, ${W.today} today.`)+
  dsActions([["grn","Receive (GRN)","⬇","#1E9E6A"],["mds","Issue (MDS)","⬆","#2F6FDE"],["mrs","Return (MRS)","↩","#138A8A"],["stock","Stock on hand","▤","#1E9E6A"],["count","Stock count","☑","#D9961A"],["forms","Blank forms","🖨","#2C3B57"]])+
  `<div class="udg4" style="grid-template-columns:repeat(3,minmax(0,1fr))">${dsTile(int(W.stock.length),"Stock lines",`${D.items.length} item codes`)}${dsTile(W.low.length,"Items below minimum",W.low.length?"Reorder needed":"All above minimum","",W.low.length)}${dsTile(W.docsM.length,"Documents this month",`${cnt("GRN")} received · ${cnt("MDS")} issued · ${cnt("MRS")} returned`)}</div>
  <div class="udg2">${udCard("Documents per day","Receipts, issues and returns saved this month.",udStack(md,[{k:"GRN",lab:"Received (GRN)",col:"#1E9E6A"},{k:"MDS",lab:"Issued (MDS)",col:"#2F6FDE"},{k:"MRS",lab:"Returned (MRS)",col:"#138A8A"}],(x,k)=>W.docsM.filter(d=>d.date===x&&d.type===k).length,{leg:1}))}
  ${udCard("Items below minimum","Stock on hand compared with the minimum level.",dsTable([["Code"],["Description"],["On hand",1],["Minimum",1]],W.low.slice(0,12).map(i=>`<tr><td>${esc(i.code)}</td><td>${esc(i.desc||"")}</td><td class="n" style="color:#C0392B"><b>${int(totalStock(i.code))}</b></td><td class="n">${int(i.min)}</td></tr>`),"No item is below its minimum."))}</div>
- <div class="udg2">${udCard("Assets by status","Status from the asset register (holder set = In Use).",udHbar(Object.keys(byS).sort((a,b)=>byS[b]-byS[a]).map(s=>({lab:s,v:byS[s],col:SC[s]||"#5B6876"})),"assets"))}
- ${udCard("Assets by type","The 12 largest asset types.",udHbar(Object.keys(byT).sort((a,b)=>byT[b]-byT[a]).slice(0,12).map(t=>({lab:t,v:byT[t],col:"#714B67"})),"assets"))}</div>
  <div class="udg2">${udCard("Stock lines by warehouse","",udHbar(Object.keys(byW).sort((a,b)=>byW[b]-byW[a]).map(w=>({lab:w,v:byW[w],col:"#1E9E6A"})),"lines"))}
  ${udCard("Recent documents","The last 10 warehouse documents. Click a number to open it.",dsTable([["No."],["Type"],["Date"],["Party"],["Lines",1]],rec.map(d=>`<tr><td><a href="#" data-doc="${esc(d.no)}" onclick="return false">${esc(d.no)}</a></td><td>${esc(d.type)}</td><td>${esc(d.date||"")}</td><td>${esc(d.party||d.to||"")}</td><td class="n">${(d.lines||[]).length}</td></tr>`)))}</div></div>`;};
 BIND.dashWH=()=>{bindDocBtns();dsBindPrint();};
@@ -6871,6 +6871,9 @@ async function paPdf(html,name,dir,date){try{if(typeof html2pdf==="undefined")th
    assets.json + adocs.json; areaFix opens paths stored with the old folder name). The dashboard is titled "Warehouse". */
 /* ===== Update 204: warehouse dashboard no longer shows the asset buttons (New asset, Asset register, Print asset labels) – they are in Assets Management (Azzam, 5 Dec 2026) ===== */
 /* ===== Update 205: warehouse dashboard no longer shows the "Assets registered" tile (Azzam, 5 Dec 2026) ===== */
+/* ===== Update 206: nothing about assets is left in the Warehouse section (Azzam, 5 Dec 2026). Warehouse dashboard: asset charts removed, figures and
+   "Recent documents" count only GRN / MDS / MRS. Home: the Warehouse card has no asset links; Assets Management has its own card. Excel (local.js):
+   "01 Warehouse - Hub data.xlsx" has no asset sheets; "08 Assets Management - Hub data.xlsx" holds Asset register + Handover and clearance. ===== */
 </script>
 </body>
 </html>
