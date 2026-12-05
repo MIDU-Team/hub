@@ -6500,6 +6500,13 @@ function aimpOpen(R,fname){const old=$("#aimpOv");if(old)old.remove();const P=ai
   return h.slice(0,i)+`<div class="btns" style="margin:-4px 0 12px"><label class="b l" style="cursor:pointer">⬆ ${tr("Import from the Power App list (Excel)","استيراد من قائمة Power App (Excel)")}<input type="file" id="aimpF" accept=".xlsx,.xls,.csv" style="display:none"></label></div>`+h.slice(i);};
  const B=BIND.assetReg;BIND.assetReg=()=>{B();const f=$("#aimpF");if(!f)return;f.onchange=async()=>{const fl=f.files[0];if(!fl)return;try{const wb=XLSX.read(await fl.arrayBuffer(),{type:"array",cellDates:true});let rows=[];wb.SheetNames.forEach(n=>{rows=rows.concat(XLSX.utils.sheet_to_json(wb.Sheets[n],{defval:""}));});aimpOpen(aimpRows(rows),fl.name);}
    catch(e){msg("err",tr("This file could not be read as Excel / CSV.","تعذرت قراءة الملف كـ Excel / CSV.")+" "+esc(e.message||""));}f.value="";};};}
+/* ===================== Update 192: Handover sheet for a holder recorded by name only (Azzam, 5 Dec 2026) =====================
+   Most holders imported from the Power App list have a name but no employee ID (cust empty, custName filled). The
+   "Handover sheet" button of Update 189 looked at the ID only and answered "no holder". It now accepts the name too. */
+hoDocFor=function(a){const e=(a.cust&&emp(a.cust))||null,nm=(e&&e.name)||a.custName||"",same=d=>a.cust?(d.iqama===a.cust||(e&&d.iqama===e.no)):(!nm||String(d.party||"").trim().toLowerCase()===nm.trim().toLowerCase());
+ const L=D.docs.filter(d=>!d.cancelled&&(d.type==="MDS"||d.type==="AHS")&&(d.lines||[]).some(l=>l.asset===a.id)&&same(d)).sort((x,y)=>String(y.date).localeCompare(String(x.date))||String(y.no).localeCompare(String(x.no)));
+ if(L[0])return {d:L[0],isNew:false};if(!a.cust&&!nm.trim())return null;
+ return {d:{no:`AHS-${today().replace(/-/g,"")}-${a.id}`,type:"AHS",date:today(),dtype:"New issue",party:nm.trim(),iqama:a.cust||"",mobile:a.mobile||"",dept:a.dept||(e&&e.dept)||"",wh:a.wh,loc:a.loc,lines:[{code:a.itemCode,asset:a.id,qty:1,cond:"Good"}]},isNew:true};};
 </script>
 </body>
 </html>
