@@ -7257,6 +7257,53 @@ function rpMail(){if(typeof LOCAL==="undefined"||!LOCAL.connected||LOCAL.readOnl
    :[`The rental contract ends on <b>${esc(x.date)}</b> (${when}).`,`<b>${esc(rpLab(r))}</b> · ${esc(r.vendor||"")}${r.contract?" · contract "+esc(r.contract):""}`,"Renew it (change the end date) or return the item. Rent stops being charged after the end date."];
   to.forEach(n=>{try{mailSend(n,sub,lines.filter(Boolean),"rent");}catch(e){console.warn(e);}});r.alert=Object.assign({},a,{[x.kind]:x.date});ch=true;});if(ch)persist();}
 {const B=BIND.home;BIND.home=()=>{B();rpMailSoon();};}
+/* ===================== Update 220: Suggestion box (Azzam, 5 Dec 2026) =====================
+   Every user can send a suggestion, a problem or a missing feature from Tools › "Suggestion box" (and from a button on Home),
+   with the section it is about and an optional screenshot. The sender sees his own suggestions with their status and the reply.
+   The Hub owner (hub-config.json → "suggestTo", default the Logistics Manager) sees all of them, sets the status
+   (New / Under review / Planned / Done / Not now) and replies; he gets an e-mail for each new suggestion and a Home banner,
+   the sender gets an e-mail when it is answered. Collection "sugg" (00 System/_data/sugg.json), screenshots in
+   00 System/Suggestions. */
+KEYS.sugg=r=>r.no;D.sugg=D.sugg||[];
+if(typeof LOCAL_COLLS!=="undefined"&&!LOCAL_COLLS.includes("sugg"))LOCAL_COLLS.push("sugg");
+if(typeof COLL_AREA!=="undefined")COLL_AREA.sugg="sys";if(typeof XL_NAMES!=="undefined")XL_NAMES.sugg="Suggestions";
+const SG_ST=[["New","جديد","b"],["Under review","قيد المراجعة","a"],["Planned","مُجدول","a"],["Done","تم التنفيذ","g"],["Not now","ليس الآن","r"]];
+const SG_TY=[["Improvement","تحسين"],["Problem / error","مشكلة / خطأ"],["Something missing","شيء ناقص"],["Other","أخرى"]];
+const SG_SEC=[["General","عام"],["Home","الرئيسية"],["Warehouse","المستودع"],["Assets Management","إدارة الأصول"],["Utilities","الخدمات"],["Procurement & Finance","المشتريات والمالية"],["Budget","الميزانية"],["HR","الموارد البشرية"],["HSE","الصحة والسلامة"],["Maintenance","الصيانة"]];
+const sgbTo=()=>{const c=(window.HUB_CFG||{}).suggestTo;return (Array.isArray(c)?c:c?[c]:[typeof WH_LM!=="undefined"?WH_LM:""]).filter(Boolean);};
+const sgbMgr=()=>typeof LOCAL==="undefined"||!LOCAL.connected?true:sgbTo().some(n=>whL(n)===whL(LOCAL.user));
+const sgbT=(arr,v)=>{const x=arr.find(a=>a[0]===v);return x?tr(x[0],x[1]):v||"";};
+const sgbTag=s=>{const x=SG_ST.find(a=>a[0]===(s||"New"))||SG_ST[0];return tag(tr(x[0],x[1]),x[2]);};
+let SGB_F="open";
+VIEWS.suggest=()=>{const mg=sgbMgr(),me=apMe(),ro=typeof LOCAL!=="undefined"&&LOCAL.readOnly,all=(D.sugg||[]).filter(s=>!s.deleted),mine=all.filter(s=>whL(s.by)===whL(me)),opt=(arr,v)=>arr.map(([a,b])=>`<option value="${a}" ${a===v?"selected":""}>${tr(a,b)}</option>`).join("");
+ const open=s=>!["Done","Not now"].includes(s.status||"New"),L=(mg?all:mine).filter(s=>!mg||SGB_F==="all"||(SGB_F==="open"?open(s):!open(s))).sort((a,b)=>String(b.at).localeCompare(String(a.at)));
+ const row=s=>`<div style="border:1px solid #E5E7EB;border-radius:10px;padding:10px 12px;margin-top:8px"><div style="display:flex;gap:8px;align-items:center;flex-wrap:wrap"><b class="en">${esc(s.no)}</b>${sgbTag(s.status)}${tag(sgbT(SG_SEC,s.sec),"b")}<span class="hint">${esc(sgbT(SG_TY,s.type))} · ${esc(s.by||"")} · <span class="en">${esc(String(s.at||"").slice(0,10))}</span></span><span style="flex:1"></span>${s.att?`<button class="b l sm" data-sgba="${esc(s.no)}">📎 ${tr("Screenshot","صورة الشاشة")}</button>`:""}</div>
+  <p style="margin:8px 0 0;white-space:pre-wrap">${esc(s.text||"")}</p>${s.reply?`<p style="margin:8px 0 0;padding:7px 10px;background:#F0F9FF;border-radius:8px;white-space:pre-wrap"><b>${tr("Reply","الرد")}</b> <span class="hint">${esc(s.replyBy||"")} · <span class="en">${esc(String(s.replyAt||"").slice(0,10))}</span></span><br>${esc(s.reply)}</p>`:""}
+  ${mg&&!ro?`<div class="fg" style="margin-top:8px"><div class="f"><label>${tr("Status","الحالة")}</label><select data-sgbs="${esc(s.no)}">${SG_ST.map(([a,b])=>`<option value="${a}" ${a===(s.status||"New")?"selected":""}>${tr(a,b)}</option>`).join("")}</select></div><div class="f w2"><label>${tr("Reply to the sender","الرد على المرسل")}</label><input class="en" data-sgbr="${esc(s.no)}" value="${esc(s.reply||"")}"></div><div class="f"><label>&nbsp;</label><button class="b g sm" data-sgbk="${esc(s.no)}">✔ ${tr("Save and tell the sender","حفظ وإبلاغ المرسل")}</button></div></div>`:""}</div>`;
+ return head(tr("Suggestion box","صندوق الاقتراحات"),tr("Help improve the Hub: tell us what is not clear, what is missing, what went wrong, or any idea to make it easier. No point is too small.","ساعدنا في تطوير المنصة: أخبرنا بما هو غير واضح أو ناقص أو خاطئ، أو بأي فكرة تجعلها أسهل. لا توجد ملاحظة صغيرة."))+msgBox+
+ (ro?"":`<div class="card"><h2>${tr("New suggestion","اقتراح جديد")}</h2><div class="fg"><div class="f"><label>${tr("Section","القسم")}</label><select id="sgbSec">${opt(SG_SEC,"General")}</select></div><div class="f"><label>${tr("Type","النوع")}</label><select id="sgbTy">${opt(SG_TY,"Improvement")}</select></div>
+  <div class="f w2"><label>${tr("Screenshot (optional)","صورة الشاشة (اختياري)")}</label><input id="sgbFile" type="file" accept=".png,.jpg,.jpeg,.pdf,image/*"></div>
+  <div class="f" style="grid-column:1/-1"><label>${tr("Your suggestion","اقتراحك")} *</label><textarea id="sgbTxt" class="en" rows="4" style="width:100%" placeholder="${tr("Which screen, what you did, and what you would like instead…","أي شاشة، ماذا فعلت، وماذا تقترح…")}"></textarea></div></div>
+  <div class="btns"><span style="flex:1"></span><button class="b g" id="sgbSend">✉ ${tr("Send","إرسال")}</button></div></div>`)+
+ `<div class="card"><h2>${mg?tr("All suggestions","كل الاقتراحات"):tr("My suggestions","اقتراحاتي")} (${L.length})</h2>${mg?`<div class="btns" style="justify-content:flex-start">${[["open",tr("Open","المفتوحة"),all.filter(open).length],["closed",tr("Closed","المغلقة"),all.filter(s=>!open(s)).length],["all",tr("All","الكل"),all.length]].map(([k,l,n])=>`<button class="b ${SGB_F===k?"":"l"} sm" data-sgbf="${k}">${l} (${n})</button>`).join("")}</div>`:""}
+ ${L.length?L.map(row).join(""):`<p class="hint">${mg?tr("No suggestion here yet.","لا توجد اقتراحات هنا بعد."):tr("You have not sent a suggestion yet.","لم ترسل اقتراحاً بعد.")}</p>`}</div>`;};
+BIND.suggest=()=>{const sb=$("#sgbSend");if(sb)sb.onclick=async()=>{const text=$("#sgbTxt").value.trim();if(text.length<5)return msg("err",tr("Write your suggestion first.","اكتب اقتراحك أولاً."));sb.disabled=true;
+  const no=seqNo("SUG-",(D.sugg||[]).map(x=>x.no),4),s={no,at:new Date().toISOString(),by:apMe(),sec:$("#sgbSec").value,type:$("#sgbTy").value,text,status:"New"},f=$("#sgbFile").files[0];
+  try{if(f){const a=await saveAtt(f,"00 System/Suggestions",no,"screenshot");if(a)s.att=a;}}catch(e){console.warn(e);}
+  D.sugg=[...(D.sugg||[]),s];persist();sgbTo().forEach(n=>{if(whL(n)!==whL(s.by))try{mailSend(n,"New suggestion "+no+" – "+s.sec,[`<b>${esc(s.by)}</b> sent a suggestion about <b>${esc(s.sec)}</b> (${esc(s.type)}):`,`<i>${esc(text).replace(/\n/g,"<br>")}</i>`,"Open <b>Tools › Suggestion box</b> to reply."],"suggest");}catch(e){console.warn(e);}});
+  render();msg("ok","✔ "+no+" – "+tr("Thank you. Your suggestion was sent; you will see the reply here.","شكراً لك. أُرسل اقتراحك وسيظهر الرد هنا."));};
+ document.querySelectorAll("[data-sgbf]").forEach(b=>b.onclick=()=>{SGB_F=b.dataset.sgbf;render();});
+ document.querySelectorAll("[data-sgba]").forEach(b=>b.onclick=()=>{const s=(D.sugg||[]).find(x=>x.no===b.dataset.sgba);if(s)openAtt(s.att);});
+ document.querySelectorAll("[data-sgbk]").forEach(b=>b.onclick=()=>{if(!sgbMgr())return;const no=b.dataset.sgbk,s=(D.sugg||[]).find(x=>x.no===no);if(!s)return;const st=document.querySelector(`[data-sgbs="${CSS.escape(no)}"]`).value,rp=document.querySelector(`[data-sgbr="${CSS.escape(no)}"]`).value.trim();
+  if(st===(s.status||"New")&&rp===(s.reply||""))return toast(tr("Nothing changed","لا تغيير"));s.status=st;if(rp!==(s.reply||"")){s.reply=rp;s.replyBy=apMe();s.replyAt=new Date().toISOString();}persist();
+  if(whL(s.by)!==whL(apMe()))try{mailSend(s.by,"Your suggestion "+no+": "+st,[`Your suggestion <b>${esc(no)}</b> (${esc(s.sec)}) is now: <b>${esc(st)}</b>.`,rp?`Reply from ${esc(apMe())}: <i>${esc(rp)}</i>`:"","Thank you for helping improve the Hub."].filter(Boolean),"suggest");}catch(e){console.warn(e);}
+  render();toast("✔ "+no);});};
+{const C=M365.can;M365.can=v=>v==="suggest"?true:C(v);}
+{const N0=NAV;NAV=()=>{const n=N0();if(n.some(x=>x[1]==="suggest"))return n;const it=[1,"suggest","💡","#D9961A",tr("Suggestion box","صندوق الاقتراحات")];let i=n.findIndex(x=>x[1]==="guide");if(i<0)i=n.findIndex(x=>x[1]==="forms");if(i<0)i=n.findIndex(x=>x[1]==="search");if(i>-1)n.splice(i+1,0,it);else n.push(it);return n;};}
+{const V=VIEWS.home;VIEWS.home=()=>{let h=V();try{const nw=sgbMgr()&&typeof LOCAL!=="undefined"&&LOCAL.connected?(D.sugg||[]).filter(s=>!s.deleted&&(s.status||"New")==="New").length:0;
+  const b=nw?`<div class="banner" style="background:#FFFBEB;border-color:#FCD34D;color:#78350F">💡 <b>${nw}</b> ${tr("new suggestion(s) from the users.","اقتراح جديد من المستخدمين.")} <button class="b sm" onclick="go('suggest')">${tr("Open","فتح")}</button></div>`
+   :`<div style="display:flex;justify-content:flex-end;margin:0 0 8px"><button class="b l sm" onclick="go('suggest')">💡 ${tr("Have an idea to improve the Hub? Suggestion box","لديك فكرة لتطوير المنصة؟ صندوق الاقتراحات")}</button></div>`;
+  const i=h.indexOf("<h1");h=i<0?b+h:h.slice(0,i)+b+h.slice(i);}catch(e){console.warn(e);}return h;};}
 </script>
 </body>
 </html>
