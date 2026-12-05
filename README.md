@@ -10,7 +10,7 @@ sign-in with MIDU Microsoft accounts (MSAL.js), data in SharePoint lists, PDFs a
 | `index.html` | The hub. Every screen, label, print template, the AR/EN toggle and English-only entry are kept. Only the storage layer changed, plus the Utilities screens (now one reading per item per day, like the Power App). |
 | `m365.js` | The Microsoft 365 layer: sign-in, list mapping, saving, PDF, Excel, attendance import. **The config block at the top is the only part to edit.** |
 | `manifest.webmanifest`, `sw.js`, `icon-*.png` | Makes the hub installable as an app (phone / desktop). The service worker caches only the app files, never data. |
-| `vendor/` | MSAL.js 2.39, SheetJS 0.18.5 and html2pdf.js 0.10.2 (copied here so the hub does not depend on outside CDNs). |
+| `vendor/` | MSAL.js 2.39, SheetJS 0.18.5 html2pdf.js 0.10.2 and ZXing 0.21.3 (barcode / QR reader for scanning asset labels) (copied here so the hub does not depend on outside CDNs). |
 
 ## Config (top of `m365.js`)
 

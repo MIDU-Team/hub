@@ -6625,6 +6625,43 @@ const sgcOfAsset=id=>D.docs.filter(d=>(d.type==="CLR"&&(d.rows||[]).some(r=>r.as
     ${L.map((d,i)=>`<tr${d.cancelled?' style="opacity:.55"':""}><td>${d.type==="CLR"?tag(tr("Clearance","إخلاء طرف"),"a"):tag(tr("Handover","تسليم"),"b")}</td><td class="en"><b>${esc(sgcNo(d))}</b></td><td class="en">${esc(afD(d.date))}</td><td>${esc(d.party||"")}</td><td>${sgcHtml(d,arRO())}</td><td><button class="b sm" data-sgo="${i}">${tr("Open","فتح")}</button></td></tr>`).join("")}</table>`:`<p class="hint">${tr("No sheets yet for this asset.","لا توجد نماذج لهذا الأصل بعد.")}</p>`}</div>`);
    ed.querySelectorAll("[data-sgo]").forEach(b=>b.onclick=()=>{const d=L[+b.dataset.sgo];if(d.type==="CLR")openModal("Clearance "+d.no,clrDoc(d),d.no);else openModal("Handover "+sgcNo(d),ahsForm(d),"AHS "+sgcNo(d));});};
   new MutationObserver(add).observe(ed,{childList:true});add();};}
+/* ===================== Update 197: Scan an asset label with the camera (Azzam, 5 Dec 2026) =====================
+   Step 4 of moving Assets Management off the Power App. Asset register › "Scan asset label": the camera reads the barcode
+   or QR code of a MIDU label (both carry the Asset ID) – or any serial-number barcode – and opens that asset. When nothing
+   matches: "Not registered" with a button "Register new", which opens New asset with the scanned text as Serial No.
+   (the Power App behaviour). A box for typing / a USB scanner is in the same window. The reader library
+   (vendor/zxing.min.js, ZXing 0.21.3, Apache-2.0) is loaded only when the scan window is opened. */
+let SCAN_R=null,SCAN_NEW="";
+const scanLib=()=>new Promise((ok,ko)=>{if(window.ZXing)return ok();const s=document.createElement("script");s.src="vendor/zxing.min.js?v=0213";s.onload=()=>ok();s.onerror=()=>ko(new Error("zxing"));document.head.appendChild(s);});
+const scanStop=()=>{try{if(SCAN_R)SCAN_R.reset();}catch(e){}SCAN_R=null;const v=$("#scV");try{if(v&&v.srcObject){v.srcObject.getTracks().forEach(t=>t.stop());v.srcObject=null;}}catch(e){}};
+const scanClose=()=>{scanStop();const o=$("#scOv");if(o)o.remove();};
+const scanMatch=t=>{const q=String(t||"").trim().toUpperCase();if(!q)return null;const id=(q.match(/[A-Z0-9]{2,5}-\d{2,5}$/)||[q])[0];
+ return D.assets.find(a=>a.id===q)||D.assets.find(a=>a.id===id)||D.assets.find(a=>a.serial&&String(a.serial).toUpperCase()===q)||D.assets.find(a=>a.oldId&&String(a.oldId).toUpperCase()===q)||D.assets.find(a=>a.plate&&String(a.plate).toUpperCase()===q)||null;};
+function scanFound(t){const txt=String(t||"").trim();if(!txt)return;const a=scanMatch(txt),st=$("#scSt");
+ if(a){scanClose();if(view!=="assetReg")go("assetReg");const q=$("#arQ");if(q){$("#arT").value="";$("#arS").value="";q.value=a.id;q.dispatchEvent(new Event("input"));const r=[...document.querySelectorAll("#arTab tr")].find(x=>x.cells[0]&&x.cells[0].textContent.trim()===a.id),b=r&&r.querySelector("[data-e]");if(b)b.click();}
+  toast("✔ "+a.id+" · "+(a.desc||""));return;}
+ scanStop();if(st)st.innerHTML=`<div style="color:#B91C1C;font-weight:700;margin-bottom:8px">${tr("Not registered","غير مسجّل")}: <span class="en">${esc(txt)}</span></div><div class="btns" style="justify-content:center">${arRO()?"":`<button class="b p" id="scNew">＋ ${tr("Not registered – Register new","غير مسجّل – تسجيل أصل جديد")}</button>`}<button class="b l" id="scAgain">${tr("Scan again","مسح مرة أخرى")}</button></div>`;
+ const n=$("#scNew");if(n)n.onclick=()=>{SCAN_NEW=txt.toUpperCase();scanClose();go("asset");};const g=$("#scAgain");if(g)g.onclick=()=>scanOpen();}
+async function scanOpen(){scanClose();document.body.insertAdjacentHTML("beforeend",`<div id="scOv" style="position:fixed;inset:0;background:rgba(15,23,42,.72);z-index:9998;display:flex;align-items:center;justify-content:center;padding:14px"><div class="card" style="max-width:520px;width:100%;margin:0;text-align:center">
+  <h2 style="text-align:start">📷 ${tr("Scan asset label","مسح ملصق الأصل")}</h2><video id="scV" playsinline muted style="width:100%;max-height:52vh;background:#000;border-radius:10px"></video>
+  <div id="scSt" class="hint" style="margin:8px 0">${tr("Starting the camera…","جارٍ تشغيل الكاميرا…")}</div>
+  <div style="display:flex;gap:8px"><input id="scTx" class="en" style="flex:1" placeholder="${tr("…or type / scan the Asset ID or serial here","…أو اكتب / امسح رقم الأصل أو الرقم التسلسلي هنا")}"><button class="b" id="scGo">${tr("Find","بحث")}</button></div>
+  <div class="btns" style="margin-top:10px"><span style="flex:1"></span><button class="b l" id="scX">${tr("Close","إغلاق")}</button></div></div></div>`);
+ $("#scX").onclick=scanClose;const tx=$("#scTx"),find=()=>scanFound(tx.value);$("#scGo").onclick=find;tx.onkeydown=e=>{if(e.key==="Enter")find();};
+ const fail=m=>{const s=$("#scSt");if(s)s.innerHTML=`<span style="color:#B45309">${m}</span>`;tx.focus();};
+ if(!navigator.mediaDevices||!navigator.mediaDevices.getUserMedia)return fail(tr("This browser gives no camera here. Type the Asset ID or serial below, or use a USB scanner.","المتصفح لا يتيح الكاميرا هنا. اكتب رقم الأصل أو الرقم التسلسلي بالأسفل أو استخدم ماسحاً USB."));
+ try{await scanLib();}catch(e){return fail(tr("The scanner could not be loaded. Check the connection and try again, or type the Asset ID below.","تعذر تحميل الماسح. تحقق من الاتصال وحاول مجدداً أو اكتب رقم الأصل بالأسفل."));}
+ if(!$("#scOv"))return;
+ try{const R=new ZXing.BrowserMultiFormatReader();SCAN_R=R;let done=false;
+  await R.decodeFromConstraints({audio:false,video:{facingMode:{ideal:"environment"}}},$("#scV"),res=>{if(res&&!done){done=true;scanFound(res.getText());}});
+  const s=$("#scSt");if(s&&!done)s.textContent=tr("Point the camera at the barcode or QR code on the label.","وجّه الكاميرا إلى الباركود أو رمز QR على الملصق.");}
+ catch(e){fail(/NotAllowed|Permission/i.test(e.name+e.message)?tr("Camera access was refused. Allow the camera for this site (lock icon in the address bar), or type the Asset ID below.","تم رفض الوصول للكاميرا. اسمح بالكاميرا لهذا الموقع (أيقونة القفل في شريط العنوان) أو اكتب رقم الأصل بالأسفل."):tr("No camera was found on this device. Type the Asset ID or serial below, or use a USB scanner.","لا توجد كاميرا على هذا الجهاز. اكتب رقم الأصل أو الرقم التسلسلي بالأسفل أو استخدم ماسحاً USB."));}}
+{const V=VIEWS.assetReg;VIEWS.assetReg=()=>{const h=V(),m='<div id="arEd">',i=h.indexOf(m);if(i<0)return h;const bt=`<button class="b" id="scanBt">📷 ${tr("Scan asset label","مسح ملصق الأصل")}</button>`,imp='<div class="btns" style="margin:-4px 0 12px">',j=h.indexOf(imp);
+  return j>-1&&j<i?h.slice(0,j+imp.length)+bt+" "+h.slice(j+imp.length):h.slice(0,i)+imp+bt+"</div>"+h.slice(i);};
+ const B=BIND.assetReg;BIND.assetReg=()=>{B();const b=$("#scanBt");if(b)b.onclick=()=>scanOpen();};}
+{const B=BIND.asset;BIND.asset=()=>{B();if(SCAN_NEW&&$("#aSn")){$("#aSn").value=SCAN_NEW;SCAN_NEW="";msg("ok",tr("Scanned code put in Serial No. Complete the rest and save.","وُضع الرمز الممسوح في الرقم التسلسلي. أكمل البيانات واحفظ."));}};}
+/* leaving the page while the camera is on */
+window.addEventListener("hashchange",()=>{if($("#scOv")&&view!=="assetReg")scanClose();});
 </script>
 </body>
 </html>
