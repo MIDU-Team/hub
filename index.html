@@ -6189,6 +6189,35 @@ function envBtns(){const pe=$("#rpPE");if(!pe||view!=="utRep")return;
  $("#rpPEdn").onclick=()=>envPackPdf($("#rpM").value,($("#rpWk")||{}).value||"all");}
 {const B=BIND.utRep;BIND.utRep=()=>{B&&B();envBtns();};
  document.addEventListener("change",e=>{if(e.target&&(e.target.id==="rpM"||e.target.id==="rpWk")&&view==="utRep")setTimeout(envBtns,0);});}
+/* ===================== Update 183: Environment report + delivery notes – week by week (Azzam, 5 Dec 2026) =====================
+   The combined PDF is built one week at a time: Week 1 report page, then Week 1 delivery notes, then Week 2 report page and its
+   delivery notes, and so on. With "All weeks", weeks with no readings and no delivery notes (e.g. weeks still to come) are left out.
+   Pick one week in the list to send only that week to the Environment manager. */
+envPackPdf=async function(m,wk){const btn=$("#rpPEdn");if(btn)btn.disabled=true;toast("⏳ "+tr("Building the Environment report with the delivery notes…","جارٍ إعداد تقرير البيئة مع سندات التسليم…"));
+ const f=m+"-01",l=upD(m,upDays(m)),all=[];for(let st=wkStart(f);st<=l;st=addDays(st,7))all.push(st);
+ const dnIn=P=>(D.udn||[]).filter(x=>!x.deleted&&ENV_CATS.includes(x.cat)&&x.date>=P.s&&x.date<=P.e).sort((a,b)=>a.date<b.date?-1:a.date>b.date?1:ENV_CATS.indexOf(a.cat)-ENV_CATS.indexOf(b.cat));
+ const rdIn=P=>(D.ut||[]).some(u=>ENV_CATS.includes(u.type)&&u.date>=P.s&&u.date<=P.e&&!u.cleared&&(+u.qty||0)>0);
+ const WS=wk&&wk!=="all"?[wk]:all.filter(st=>{const P=envPeriod(m,st);return rdIn(P)||dnIn(P).length;});
+ const name="Weekly Report Environment ("+upMon(m)+(wk&&wk!=="all"?" wk "+wk.slice(5):"")+") with delivery notes";
+ try{if(!window.PDFLib||typeof html2pdf==="undefined")throw new Error(tr("The PDF tools are still loading – try again in a few seconds.","أدوات PDF ما زالت تُحمَّل – حاول بعد ثوانٍ."));
+  if(!WS.length)throw new Error(tr("No readings or delivery notes in this period.","لا توجد قراءات أو سندات تسليم في هذه الفترة."));
+  const L=PDFLib,out=await L.PDFDocument.create();let added=0;const skip=[];
+  for(const st of WS){
+   const html=weeklyHtml(m,"env",st).replace(/@page\{[^}]*\}/g,"");
+   const rep=await html2pdf().set({margin:8,image:{type:"jpeg",quality:0.95},html2canvas:{scale:2,backgroundColor:"#ffffff",scrollY:0},jsPDF:{unit:"mm",format:"a4",orientation:"landscape"},pagebreak:{mode:["css","legacy"]}})
+    .from(`<div style="width:281mm;background:#fff">${html}</div>`,"string").outputPdf("arraybuffer");
+   const rd=await L.PDFDocument.load(rep);(await out.copyPages(rd,rd.getPageIndices())).forEach(p=>out.addPage(p));
+   for(const x of dnIn(envPeriod(m,st))){let b=null;try{b=await udnBlob(x.att);}catch(e){}if(!b){skip.push(x);continue;}
+    const buf=await b.arrayBuffer(),isPdf=/pdf$/i.test(x.att&&x.att.name||"")||b.type==="application/pdf";
+    try{if(isPdf){const src=await L.PDFDocument.load(buf,{ignoreEncryption:true});(await out.copyPages(src,src.getPageIndices())).forEach(p=>out.addPage(p));}
+     else{const img=/png$/i.test(x.att&&x.att.name||"")||b.type==="image/png"?await out.embedPng(buf):await out.embedJpg(buf);const pg=out.addPage([595.28,841.89]),mw=555,mh=780,s=Math.min(mw/img.width,mh/img.height);
+      pg.drawText(x.date+"  "+x.cat+(x.no?"  DN "+x.no:""),{x:20,y:820,size:10});pg.drawImage(img,{x:(595.28-img.width*s)/2,y:20+(mh-img.height*s)/2,width:img.width*s,height:img.height*s});}
+     added++;}catch(e){skip.push(x);}}}
+  const blob=new Blob([await out.save()],{type:"application/pdf"}),a=document.createElement("a");a.href=URL.createObjectURL(blob);a.download=name+".pdf";document.body.appendChild(a);a.click();a.remove();
+  toast("✔ "+name+".pdf · "+WS.length+" "+tr("week(s)","أسبوع")+" · "+added+" "+tr("delivery note(s)","سند تسليم"));
+  if(skip.length)msg("err",tr("These delivery notes could not be read and are not in the PDF:","تعذّر قراءة سندات التسليم التالية ولم تُضمَّن:")+" "+skip.map(x=>esc(x.date+" "+x.cat+(x.no?" DN "+x.no:""))).join(", "));}
+ catch(e){msg("err",esc(e.message||String(e)));}
+ if(btn)btn.disabled=false;};
 </script>
 </body>
 </html>
