@@ -20,7 +20,7 @@
 <script src="vendor/qrcode.js" defer></script>
 <script src="vendor/midu-label-logo.js" defer></script>
 <script src="m365.js?v=202612052000"></script>
-<script src="local.js?v=202612051700"></script>
+<script src="local.js?v=202612051900"></script>
 <script src="spfolder.js?v=202612021530"></script>
 <style>
 :root{--navy:#1B273D;--navy2:#2C3B57;--blue:#2F6FDE;--green:#1E9E6A;--amber:#D9961A;--red:#D2463C;--teal:#138A8A;--plum:#714B67;--ink:#1E2433;--muted:#5B6476;--line:#DDE2EA;--soft:#F2F4F8;--soft2:#E9EDF4;--bg:#F6F7FA}
@@ -1674,7 +1674,7 @@ const DS_CSS=`<style>.dsgo{cursor:pointer;transition:box-shadow .15s,border-colo
 const dsTable=(cols,rows,empty)=>rows.length?`<table class="udt"><tr>${cols.map(c=>`<th${c[1]?' class="n"':""}>${c[0]}</th>`).join("")}</tr>${rows.join("")}</table>`:`<div class="dsempty">${empty||tr("Nothing to show.","لا يوجد ما يُعرض.")}</div>`;
 /* ---------- figures per category ---------- */
 function dsWhFig(){const s=site(),inS=x=>whIn(x.wh,s),m=month();
- const low=D.items.filter(i=>i.min>0&&totalStock(i.code)<i.min),WD=D.docs.filter(d=>d.type!=="AHS"&&d.type!=="CLR"),docsM=WD.filter(d=>d.date&&d.date.startsWith(m)&&inS(d)&&!d.cancelled),as=D.assets.filter(inS);
+ const low=D.items.filter(i=>i.min>0&&totalStock(i.code)<i.min),WD=D.docs.filter(d=>!["AHS","CLR","ATS"].includes(d.type)),docsM=WD.filter(d=>d.date&&d.date.startsWith(m)&&inS(d)&&!d.cancelled),as=D.assets.filter(inS);
  return {low,docsM,as,stock:D.stock.filter(inS),today:WD.filter(d=>d.date===today()&&inS(d)&&!d.cancelled).length,inUse:as.filter(a=>dsAst(a)==="In Use").length,inStock:as.filter(a=>dsAst(a)==="In Stock").length};}
 function dsUtFig(){const m=month(),r=D.ut.filter(u=>u.date.startsWith(m)),dz=r.filter(u=>/diesel/i.test(u.type));
  return {m,r,amt:r.reduce((a,u)=>a+u.qty*utRate(u.type).rate,0),diesel:dz.reduce((a,u)=>a+u.qty,0),trucks:r.filter(u=>u.type==="Concrete trucks").reduce((a,u)=>a+u.qty,0),last:r.map(u=>u.date).sort().pop(),out:D.dns.reduce((a,d)=>a+dnTotal(d)-(d.paid||0),0),openDN:D.dns.filter(d=>dnTotal(d)-(d.paid||0)>0.5).length};}
@@ -1728,7 +1728,7 @@ VIEWS.dashWH=()=>{const W=dsWhFig(),m=month(),md=dsMonthDays(m).filter(x=>x<=tod
  const SC={"In Use":"#2F6FDE","In Stock":"#1E9E6A","Under Maintenance":"#D9961A","Damaged":"#D2463C","Lost":"#7F1D1D","Disposed":"#9AA6B8"};
  const byW={};W.stock.forEach(s=>byW[dsWhName(s.wh)]=(byW[dsWhName(s.wh)]||0)+1);
  const cnt=t=>W.docsM.filter(d=>d.type===t).length;
- const rec=D.docs.filter(d=>!d.cancelled&&d.type!=="AHS"&&d.type!=="CLR"&&whIn(d.wh,site())).slice().sort((a,b)=>(b.date||"").localeCompare(a.date||"")||(b.no||"").localeCompare(a.no||"")).slice(0,10);
+ const rec=D.docs.filter(d=>!d.cancelled&&!["AHS","CLR","ATS"].includes(d.type)&&whIn(d.wh,site())).slice().sort((a,b)=>(b.date||"").localeCompare(a.date||"")||(b.no||"").localeCompare(a.no||"")).slice(0,10);
  return dsHead(tr("Warehouse","المستودع"),`${monthName(m)} · ${W.docsM.length} documents this month, ${W.today} today.`)+
  dsActions([["grn","Receive (GRN)","⬇","#1E9E6A"],["mds","Issue (MDS)","⬆","#2F6FDE"],["mrs","Return (MRS)","↩","#138A8A"],["stock","Stock on hand","▤","#1E9E6A"],["count","Stock count","☑","#D9961A"],["forms","Blank forms","🖨","#2C3B57"]])+
  `<div class="udg4" style="grid-template-columns:repeat(3,minmax(0,1fr))">${dsTile(int(W.stock.length),"Stock lines",`${D.items.length} item codes`)}${dsTile(W.low.length,"Items below minimum",W.low.length?"Reorder needed":"All above minimum","",W.low.length)}${dsTile(W.docsM.length,"Documents this month",`${cnt("GRN")} received · ${cnt("MDS")} issued · ${cnt("MRS")} returned`)}</div>
@@ -6604,8 +6604,8 @@ BIND.clr=()=>{const L=clrList();document.querySelectorAll("[data-clo]").forEach(
      Stored on the document: sgAtt = [{name,path,at,by}] (separate from att, the signed MDS itself).
    · Asset register › Edit: new box "Handover and clearance sheets of this asset" – every sheet that carries the asset,
      with Open and its signed copies, so the signed paper is found from the asset. */
-const SGC_DIR={AHS:"08 Assets Management/Signed copies/Handover sheets",CLR:"08 Assets Management/Signed copies/Clearance sheets"};
-const sgcKind=d=>d.type==="CLR"?"CLR":"AHS",sgcNo=d=>d.type==="CLR"?d.no:(typeof ahlNo==="function"?ahlNo(d):d.no);
+const SGC_DIR={AHS:"08 Assets Management/Signed copies/Handover sheets",CLR:"08 Assets Management/Signed copies/Clearance sheets",ATS:"08 Assets Management/Signed copies/Transfer sheets"};
+const sgcKind=d=>d.type==="CLR"?"CLR":d.type==="ATS"?"ATS":"AHS",sgcNo=d=>d.type==="CLR"||d.type==="ATS"?d.no:(typeof ahlNo==="function"?ahlNo(d):d.no);
 const sgcHtml=(d,ro)=>{const A=d.sgAtt||[];return `<span data-sgc="${esc(d.no)}" style="display:inline-flex;flex-wrap:wrap;gap:4px;align-items:center">${A.map((a,i)=>`<button class="b sm" data-sgv="${esc(d.no)}|${i}" title="${esc(a.name||"")}">📎 ${tr("Signed","موقّع")}${A.length>1?" "+(i+1):""}</button>`).join("")}${ro||d.cancelled?(A.length?"":`<span class="hint">—</span>`):`<label class="b l sm" style="cursor:pointer;margin:0">${A.length?"＋":"⬆ "+tr("Attach signed copy","إرفاق النسخة الموقعة")}<input type="file" data-sgu="${esc(d.no)}" accept=".pdf,.jpg,.jpeg,.png,image/*" style="display:none"></label>`}</span>`;};
 document.addEventListener("click",ev=>{const b=ev.target&&ev.target.closest&&ev.target.closest("[data-sgv]");if(!b)return;const [no,i]=b.dataset.sgv.split("|"),d=D.docs.find(x=>x.no===no);if(d)openAtt((d.sgAtt||[])[+i]);});
 document.addEventListener("change",async ev=>{const f=ev.target;if(!f||!f.dataset||!f.dataset.sgu||!f.files||!f.files[0])return;const d=D.docs.find(x=>x.no===f.dataset.sgu);if(!d)return;const k=sgcKind(d),n=(d.sgAtt||[]).length;
@@ -6913,6 +6913,67 @@ if(typeof M365_ROLES!=="undefined")Object.keys(M365_ROLES).forEach(r=>{const a=M
 if(typeof VIEW_AREA!=="undefined")VIEW_AREA.assetFind="am";
 {const N0=NAV;NAV=()=>{const n=N0();if(n.some(x=>x[1]==="assetFind"))return n;const h=n.findIndex(x=>x.length===1&&x.ax);let i=n.findIndex(x=>x[1]==="assetReg");
   const it=[1,"assetFind","🔎","#714B67",tr("Asset lookup","البحث عن أصل")];if(i>-1)n.splice(i+1,0,it);else if(h>-1)n.splice(h+1,0,it);else{const hd=[tr("Assets Management","إدارة الأصول")];hd.ax=1;const d=n.findIndex(x=>x[1]==="dashWH");let e=n.length;for(let k=d+1;k<n.length;k++)if(n[k].length===1){e=k;break;}n.splice(d>-1?e:n.length,0,hd,it);}return n;};}
+/* ===================== Update 208: Asset transfer sheet (Azzam, 5 Dec 2026) =====================
+   Assets Management › "Asset transfers" (view "atr"): move one or more assets to another location / project. Pick the assets
+   (type or scan the ID, or add everything registered in a location), choose the new location and optionally the cost centre
+   and company, name the receiver, save: the register is updated (Location, Warehouse, Cost centre, Company) and a printable
+   ASSET TRANSFER SHEET is kept (document type ATS, number ATS-yyyymmdd-NN, stored with the asset documents in
+   08 Assets Management/_data/adocs.json). Signed copies: 08 Assets Management/Signed copies/Transfer sheets/<yyyy-mm>.
+   The holder of an asset is not changed by a transfer – that stays with handover / clearance sheets. */
+let ATR={ids:[],toLoc:"",toCC:"",toCo:"",party:"",iqama:"",remarks:""};
+const atrList=()=>D.docs.filter(d=>d.type==="ATS").sort((a,b)=>String(b.date||"").localeCompare(String(a.date||""))||String(b.no).localeCompare(String(a.no)));
+const atrLocs=()=>[...new Set((typeof PA_LOC!=="undefined"?PA_LOC:[]).concat(D.assets.filter(aLive).map(a=>a.loc).filter(Boolean)))];
+const atrFrom=d=>[...new Set((d.rows||[]).map(r=>r.fromLoc||"—"))].join(", ");
+function atsForm(d){const R=d.rows||[];
+ const rows=Array.from({length:Math.max(5,R.length)},(_,i)=>{const r=R[i];if(!r)return `<tr>${afTd(i+1,"text-align:center")}${afTd("")}${afTd("")}${afTd("")}${afTd("")}${afTd("")}${afTd("")}</tr>`;
+  return `<tr>${afTd(i+1,"text-align:center")}${afTd("<b>"+esc(r.asset)+"</b>")}${afTd(esc(r.type||""))}${afTd(esc(r.desc||""))}${afTd(esc(r.serial||""))}${afTd(esc(r.fromLoc||"—"))}${afTd(esc(r.holder||""))}</tr>`;}).join("");
+ return `<div class="doc xl" style="font-family:Arial,Helvetica,sans-serif;color:#1B273D;padding:18px 24px">${afHead("ASSET TRANSFER SHEET","ASSET MANAGEMENT")}
+ <table style="width:100%;border-collapse:collapse;margin-top:6px;font-size:12px"><tr><td style="padding:2px 0"><b>Document No.:</b> ${esc(d.no)}</td><td><b>Date:</b> ${afD(d.date)}</td></tr>
+ <tr><td style="padding:2px 0"><b>Transferred from:</b> ${esc(atrFrom(d))}</td><td><b>Transferred to (Location / Project):</b> ${esc(d.toLoc||"")}</td></tr>
+ <tr><td style="padding:2px 0"><b>New cost centre:</b> ${esc(d.toCC||"no change")}</td><td><b>New company:</b> ${esc(d.toCo||"no change")}</td></tr></table>
+ ${afBar("ASSETS TRANSFERRED")}<table style="width:100%;border-collapse:collapse"><tr>${afTh("No.","5%")}${afTh("Asset ID","11%")}${afTh("Asset Type","15%")}${afTh("Description","24%")}${afTh("Serial No.","15%")}${afTh("From location","16%")}${afTh("Holder")}</tr>${rows}</table>
+ <div style="font-size:12px;margin-top:5px"><b>Total assets:</b> ${R.length}</div>
+ <div style="font-size:12px;margin-top:3px"><b>Remarks:</b> ${d.remarks?esc(d.remarks):"_____________________________________________________________________________________"}</div>
+ ${afNote("The receiving location confirms that the asset(s) above were received in good order and are now under its responsibility. The Asset Register is updated with the new location. Loss or damage must be reported to Logistics immediately.")}
+ ${afSig([["RELEASED BY (FROM LOCATION)","","",afD(d.date)],["TRANSFERRED BY (LOGISTICS / ASSET MANAGEMENT)","Azzam El Masri","1058",afD(d.date),true],["RECEIVED BY (TO LOCATION / PROJECT)",d.party||"",d.iqama||"",afD(d.date)]])}
+ ${afFoot("ATS","Original: Asset file &nbsp;|&nbsp; Copy: Receiving location")}</div>`;}
+{const W0=whDoc;whDoc=function(d){return d&&d.type==="ATS"?atsForm(d):W0.apply(this,arguments);};}
+const atrBuild=()=>{const A=ATR.ids.map(id=>D.assets.find(a=>a.id===id)).filter(Boolean);
+ return {no:seqNo("ATS-"+today().replace(/-/g,"")+"-",atrList().map(d=>d.no),2),type:"ATS",date:today(),wh:typeof whOfLoc==="function"?whOfLoc(ATR.toLoc):"",loc:ATR.toLoc,toLoc:ATR.toLoc,toCC:ATR.toCC,toCo:ATR.toCo,party:ATR.party.trim(),iqama:ATR.iqama.trim(),remarks:ATR.remarks.trim(),lines:[],
+  rows:A.map(a=>({asset:a.id,type:a.type||"",desc:a.desc||"",serial:a.serial||"",fromLoc:a.loc||"",fromWh:a.wh||"",fromCC:a.cc||"",fromCo:a.company||"",holder:aHolder(a)}))};};
+VIEWS.atr=()=>{const ro=arRO(),L=atrList(),A=ATR.ids.map(id=>D.assets.find(a=>a.id===id)).filter(Boolean),LO=atrLocs(),FL=afdLocs().filter(([k])=>k);
+ return head(tr("Asset transfers","نقل الأصول"),tr("Move assets to another location or project: pick the assets, choose where they go, save and print the transfer sheet. The asset register is updated when you save.","نقل الأصول إلى موقع أو مشروع آخر: اختر الأصول وحدد الوجهة ثم احفظ واطبع نموذج النقل. يُحدَّث سجل الأصول عند الحفظ."))+msgBox+
+ (ro?"":`<div class="card"><h2>${tr("New transfer","نقل جديد")}</h2><div class="fg"><div class="f w2"><label>${tr("Add an asset (ID or serial number – type or scan)","إضافة أصل (الرقم أو الرقم التسلسلي – اكتب أو امسح)")}</label><input id="atQ" class="en" placeholder="LAP-013" autocomplete="off"></div>
+   <div class="f"><label>&nbsp;</label><button class="b n" id="atAdd">＋ ${tr("Add","إضافة")}</button></div>
+   <div class="f w2"><label>${tr("…or add every asset registered in","…أو أضف كل الأصول المسجلة في")}</label><select id="atFrom"><option value="">— ${tr("choose a location","اختر موقعاً")} —</option>${FL.map(([k,n])=>`<option value="${esc(k)}">${esc(k)} (${n})</option>`).join("")}</select></div>
+   <div class="f"><label>&nbsp;</label><button class="b l" id="atAll">${tr("Add all","إضافة الكل")}</button></div></div>
+  ${A.length?`<table class="t" style="margin-top:10px"><tr><th>#</th><th>${tr("Asset ID","رقم الأصل")}</th><th>${tr("Type","النوع")}</th><th>${tr("Description","الوصف")}</th><th>${tr("Serial No.","الرقم التسلسلي")}</th><th>${tr("Now in","الموقع الحالي")}</th><th>${tr("Holder","الحامل")}</th><th></th></tr>${A.map((a,i)=>`<tr><td>${i+1}</td><td class="en"><b>${esc(a.id)}</b></td><td>${esc(a.type||"")}</td><td>${esc(a.desc||"")}</td><td class="en">${esc(a.serial||"")}</td><td>${esc(a.loc||"—")}</td><td>${esc(aHolder(a))}</td><td><button class="b sm" data-atx="${esc(a.id)}">✕</button></td></tr>`).join("")}</table>
+   ${A.some(a=>aHolder(a))?`<p class="hint">${tr("Assets with a holder stay with that person – only the location changes. To change the holder use a clearance and a new handover sheet.","الأصول التي لها حامل تبقى بعهدته – يتغير الموقع فقط. لتغيير الحامل استخدم إخلاء طرف ثم نموذج تسليم جديد.")}</p>`:""}`:`<p class="hint" style="margin-top:8px">${tr("No asset added yet.","لم يُضف أي أصل بعد.")}</p>`}
+  <div class="fg" style="margin-top:12px">${sel("atTo",tr("Transfer to (location / project)","النقل إلى (الموقع / المشروع)"),[["","— "+tr("choose","اختر")+" —"]].concat(LO.map(l=>[l,l])),{req:true,val:ATR.toLoc,w:"w2"})}
+   ${sel("atCC",tr("New cost centre","مركز التكلفة الجديد"),[["","— "+tr("no change","بدون تغيير")+" —"]].concat((typeof PA_CC!=="undefined"?PA_CC:[]).map(c=>[c,c])),{val:ATR.toCC})}
+   ${sel("atCo",tr("New company","الشركة الجديدة"),[["","— "+tr("no change","بدون تغيير")+" —"]].concat((typeof PA_CO!=="undefined"?PA_CO:[]).map(c=>[c,c])),{val:ATR.toCo})}
+   ${fld("atParty",tr("Received by (name)","المستلم (الاسم)"),{val:ATR.party})}${fld("atIq",tr("Receiver ID","رقم المستلم"),{val:ATR.iqama})}${fld("atRem",tr("Remarks / reason","ملاحظات / السبب"),{val:ATR.remarks,w:"w2"})}</div>
+  <div class="btns"><span style="flex:1"></span><button class="b l" id="atPrev">${tr("Preview sheet","معاينة النموذج")}</button><button class="b a" id="atSave">${tr("Save transfer and update register","حفظ النقل وتحديث السجل")}</button></div></div>`)+
+ `<div class="card"><h2>${tr("Saved transfer sheets","نماذج النقل المحفوظة")} (${L.length})</h2>${L.length?`<table class="t" id="atrTab"><tr><th>${tr("Sheet No.","رقم النموذج")}</th><th>${tr("Date","التاريخ")}</th><th>${tr("Assets","الأصول")}</th><th>${tr("From","من")}</th><th>${tr("To","إلى")}</th><th>${tr("Received by","المستلم")}</th><th></th></tr>
+  ${L.map((d,i)=>`<tr><td class="en"><b>${esc(d.no)}</b></td><td class="en">${esc(afD(d.date))}</td><td class="en">${(d.rows||[]).length}</td><td>${esc(atrFrom(d))}</td><td><b>${esc(d.toLoc||"")}</b></td><td>${esc(d.party||"")}</td><td style="white-space:nowrap"><button class="b sm" data-ato="${i}">${tr("Open","فتح")}</button> <button class="b l sm" data-atp="${i}">PDF</button></td></tr>`).join("")}</table>`:`<p class="hint">${tr("No transfer sheets saved yet.","لا توجد نماذج نقل محفوظة بعد.")}</p>`}</div>`;};
+BIND.atr=()=>{const L=atrList(),keep=()=>{[["atTo","toLoc"],["atCC","toCC"],["atCo","toCo"],["atParty","party"],["atIq","iqama"],["atRem","remarks"]].forEach(([i,k])=>{const e=$("#"+i);if(e)ATR[k]=e.value;});};
+ document.querySelectorAll("[data-ato]").forEach(b=>b.onclick=()=>{const d=L[+b.dataset.ato];openModal(d.no,atsForm(d),d.no);});
+ document.querySelectorAll("[data-atp]").forEach(b=>b.onclick=()=>{const d=L[+b.dataset.atp];paPdf(atsForm(d),d.no,"08 Assets Management/Transfer Sheets",d.date);});
+ if($("#atrTab"))sgcCol("#atrTab",atrList,0);
+ if(!$("#atAdd"))return;
+ const add=()=>{keep();const t=$("#atQ").value.trim();if(!t)return;const a=scanMatch(t);if(!a||!aLive(a))return msg("err",tr("No asset found for","لم يُعثر على أصل لـ")+" “"+t+"”");if(ATR.ids.includes(a.id))return msg("err",a.id+" – "+tr("already in the list","موجود في القائمة"));ATR.ids.push(a.id);render();const q=$("#atQ");if(q)q.focus();};
+ $("#atAdd").onclick=add;$("#atQ").onkeydown=e=>{if(e.key==="Enter")add();};
+ $("#atAll").onclick=()=>{keep();const l=$("#atFrom").value;if(!l)return;D.assets.filter(a=>aLive(a)&&a.loc===l).forEach(a=>{if(!ATR.ids.includes(a.id))ATR.ids.push(a.id);});render();};
+ document.querySelectorAll("[data-atx]").forEach(b=>b.onclick=()=>{keep();ATR.ids=ATR.ids.filter(x=>x!==b.dataset.atx);render();});
+ const check=()=>{keep();if(!ATR.ids.length)return msg("err",tr("Add at least one asset","أضف أصلاً واحداً على الأقل")),false;if(!ATR.toLoc)return msg("err",tr("Choose where the assets are transferred to","اختر وجهة النقل")),false;
+  if(ATR.ids.every(id=>{const a=D.assets.find(x=>x.id===id);return a&&a.loc===ATR.toLoc&&(!ATR.toCC||a.cc===ATR.toCC)&&(!ATR.toCo||a.company===ATR.toCo);}))return msg("err",tr("These assets are already in that location – nothing would change","هذه الأصول موجودة في هذا الموقع – لا يوجد تغيير")),false;return true;};
+ $("#atPrev").onclick=()=>{if(!check())return;const d=atrBuild();openModal(tr("Preview","معاينة")+" "+d.no,atsForm(d),d.no);};
+ $("#atSave").onclick=()=>{if(!check())return;const d=atrBuild();d.by=(typeof LOCAL!=="undefined"&&LOCAL.user)||"";
+  d.rows.forEach(r=>{const a=D.assets.find(x=>x.id===r.asset);if(!a)return;a.loc=d.toLoc;if(d.wh)a.wh=d.wh;if(d.toCC)a.cc=d.toCC;if(d.toCo)a.company=d.toCo;});
+  D.docs.push(d);persist();ATR={ids:[],toLoc:"",toCC:"",toCo:"",party:"",iqama:"",remarks:""};render();toast("✔ "+d.no+" · "+d.rows.length+" "+tr("asset(s) moved to","أصل نُقل إلى")+" "+d.toLoc);openModal(d.no,atsForm(d),d.no);};};
+if(typeof M365_ROLES!=="undefined")Object.keys(M365_ROLES).forEach(r=>{const a=M365_ROLES[r];if(Array.isArray(a)&&a.includes("assetReg")&&!a.includes("atr"))a.push("atr");});
+if(typeof VIEW_AREA!=="undefined")VIEW_AREA.atr="am";
+{const N0=NAV;NAV=()=>{const n=N0();if(n.some(x=>x[1]==="atr"))return n;let i=n.findIndex(x=>x[1]==="clr");if(i<0)i=n.findIndex(x=>x[1]==="ahsList");if(i<0)i=n.findIndex(x=>x[1]==="assetReg");if(i>-1)n.splice(i+1,0,[1,"atr","⇄","#714B67",tr("Asset transfers","نقل الأصول")]);return n;};}
 </script>
 </body>
 </html>
