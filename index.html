@@ -6419,6 +6419,39 @@ document.addEventListener("click",ev=>{const b=ev.target&&ev.target.closest&&ev.
   const add=()=>{const cx=$("#eCancel");if(!cx||$("#eHo")||!AR_SEL)return;cx.insertAdjacentHTML("afterend",` <button class="b l" id="eHo">📄 ${tr("Handover sheet","نموذج التسليم")}</button>`);
    $("#eHo").onclick=()=>{const a=D.assets.find(x=>x.id===AR_SEL);if(!a)return;const r=hoDocFor(a);if(!r)return msg("err",tr("This asset has no holder yet. Issue it to an employee with an MDS first, then open the handover sheet.","هذا الأصل بلا حامل عهدة. اصرفه لموظف بسند صرف (MDS) أولاً ثم افتح نموذج التسليم."));hoOpen(r.d,r.isNew,a.id);};};
   new MutationObserver(add).observe(ed,{childList:true});add();};}
+/* ===================== Update 190: Handover screen laid out like the Power App (Azzam, 5 Dec 2026) =====================
+   The small window of Update 189 becomes a full screen: buttons and text boxes on top (Print / PDF, Back, other accessories,
+   remarks, return-by date), the tick boxes in four columns (Handover / Condition / Accessory) and the sheet itself below,
+   redrawn on every tick. Handover and Condition are single choice. Nothing is saved until "Print / PDF" or "Save".
+   The sheet also prints the HR reviewer's name and ID (Kaid Alharbi, 1015), as the Power App sheet does. */
+const HO_HR_ID="1015";
+{const F=ahsForm;ahsForm=function(d){const html=F.apply(this,arguments);try{const T=document.createElement("template");T.innerHTML=html;
+  const hr=[...T.content.querySelectorAll("th")].find(x=>/REVIEWED/.test(x.textContent)&&/HR/.test(x.textContent));if(!hr)return html;const tb=hr.closest("table"),ix=[...hr.parentNode.children].indexOf(hr);
+  const n=tb.rows[1]&&tb.rows[1].cells[ix],i=tb.rows[2]&&tb.rows[2].cells[ix];if(n&&n.textContent.trim()==="Name:")n.innerHTML="Name: "+esc(ES_KAID);if(i&&i.textContent.trim()==="ID No.:")i.innerHTML="ID No.: "+HO_HR_ID;
+  return T.innerHTML;}catch(e){return html;}};}
+hoOpen=function(d,isNew,aid){const old=$("#hoOv");if(old)old.remove();const mds=d.type!=="AHS",L=(d.lines||[]).filter(l=>l.asset),li=Math.max(0,L.findIndex(x=>x.asset===aid)),l=L[li]||{},rent=hoAssets(d).find(x=>x.own==="Rented");
+ const st={ty:isNew?"":d.dtype||"",co:isNew?"":l.cond||"",acc:(d.acc||[]).slice(),oth:d.accOther||"",rem:d.remarks||"",ret:d.returnBy||(!mds&&rent&&rent.rentEnd)||""};
+ const TY=["New issue","Transfer","Return to store","Temporary loan"],G=[...TY.map(k=>["ty",k,"Handover: "+k]),...AF_COND.map(k=>["co",k,"Condition: "+k]),...HO_ACC.concat("Other").map(k=>["acc",k,"Accessory: "+k])];
+ /* the document as it will be saved */
+ const built=()=>{const c=JSON.parse(JSON.stringify(d));if(st.acc.length)c.acc=st.acc.slice();else delete c.acc;if(st.oth)c.accOther=st.oth;else delete c.accOther;if(st.rem)c.remarks=st.rem;else delete c.remarks;
+  if(!mds){c.dtype=st.ty||"New issue";if(c.dtype==="Temporary loan"&&st.ret)c.returnBy=st.ret;else delete c.returnBy;const cl=(c.lines||[]).filter(x=>x.asset);if(cl[li])cl[li].cond=st.co||cl[li].cond||"New";}return c;};
+ const bst="background:#0B63CE;color:#fff;border:0;font-weight:700;font-size:15px;padding:9px 22px;cursor:pointer";
+ document.body.insertAdjacentHTML("beforeend",`<div id="hoOv" style="position:fixed;inset:0;background:#fff;z-index:9998;overflow:auto;padding:12px 16px">
+  <div style="display:flex;flex-wrap:wrap;gap:10px;align-items:center"><button id="hoGo" style="${bst}">${tr("Print / PDF","طباعة / PDF")}</button><button id="hoX" style="${bst}">${tr("Back","رجوع")}</button><button id="hoSv" style="${bst}">${tr("Save","حفظ")}</button>
+   <input id="hoOth" class="en" style="flex:1;min-width:220px;max-width:300px" value="${esc(st.oth)}" placeholder="${tr("Other accessories (e.g. spare tyre, jack, Istimara copy)","ملحقات أخرى (مثال: إطار احتياطي، رافعة، صورة الاستمارة)")}">
+   <input id="hoRem" class="en" style="flex:1;min-width:220px;max-width:320px" value="${esc(st.rem)}" placeholder="${tr("Remarks for the handover sheet","ملاحظات نموذج التسليم")}">
+   <label style="display:flex;gap:6px;align-items:center;font-size:13px;color:#475569">${tr("Temporary loan - return by","إعارة مؤقتة - الإرجاع قبل")} <input id="hoRet" type="date" ${mds?"disabled":""} value="${esc(st.ret)}" style="width:150px"></label></div>
+  <div style="display:grid;grid-template-columns:repeat(4,1fr);gap:4px 10px;margin:12px 0 4px;padding:0 34px;font-size:14px">${G.map(([g,k,t])=>`<label style="display:flex;gap:10px;align-items:center;font-weight:400;${mds&&g!=="acc"?"color:#94a3b8":""}"><input type="checkbox" data-hog="${g}" data-hok="${esc(k)}" ${mds&&g!=="acc"?"disabled":""} style="width:17px;height:17px">${esc(t)}</label>`).join("")}</div>
+  ${mds?`<p class="hint" style="margin:2px 34px">${tr("Handover type, return date and condition are as issued in the MDS and cannot be changed here.","نوع التسليم وتاريخ الإرجاع والحالة كما في سند الصرف ولا تُغيَّر هنا.")}</p>`:""}
+  <div id="hoPrev" style="margin-top:8px"></div></div>`);
+ const boxes=[...document.querySelectorAll("#hoOv [data-hog]")],close=()=>{const x=$("#hoOv");if(x)x.remove();};
+ const draw=()=>{boxes.forEach(b=>{const g=b.dataset.hog,k=b.dataset.hok;b.checked=g==="acc"?st.acc.includes(k):st[g]===k;});
+  /* preview shows empty boxes until a handover type / condition is ticked, like the Power App */
+  const c=built();if(!mds&&!st.ty)c.dtype="—";if(!mds&&!st.co){const cl=(c.lines||[]).filter(x=>x.asset);if(cl[li])cl[li].cond="—";}$("#hoPrev").innerHTML=ahsForm(c);};
+ boxes.forEach(b=>b.onchange=()=>{const g=b.dataset.hog,k=b.dataset.hok;if(g==="acc"){st.acc=b.checked?st.acc.concat(k):st.acc.filter(x=>x!==k);}else st[g]=b.checked?k:"";draw();});
+ $("#hoOth").oninput=()=>{st.oth=$("#hoOth").value.trim();if(st.oth&&!st.acc.includes("Other"))st.acc.push("Other");draw();};$("#hoRem").oninput=()=>{st.rem=$("#hoRem").value.trim();draw();};$("#hoRet").onchange=()=>{st.ret=$("#hoRet").value;draw();};
+ const save=()=>{const c=built();Object.keys(d).forEach(k=>{if(!(k in c))delete d[k];});Object.assign(d,c);if(isNew&&!D.docs.some(x=>x.no===d.no))D.docs.push(d);persist();};
+ $("#hoX").onclick=close;$("#hoSv").onclick=()=>{save();toast(tr("Saved","تم الحفظ"));};$("#hoGo").onclick=()=>{save();close();openModal("Handover "+d.no,ahsForm(d),"AHS "+d.no);};draw();};
 </script>
 </body>
 </html>
