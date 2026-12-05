@@ -317,6 +317,9 @@ async function localUpsertManyNow(payload) {
     const A = payload.docs.filter(isADoc), W = payload.docs.filter(d => !isADoc(d));
     payload = Object.assign({}, payload, { adocs: A }); if (W.length) payload.docs = W; else delete payload.docs;
   }
+  if (payload && typeof amEdit === "function" && !amEdit() && (payload.assets || payload.adocs)) {   // Update 211: only the Assets Management editors write assets.json / adocs.json
+    payload = Object.assign({}, payload); delete payload.assets; delete payload.adocs;
+  }
   for (const file0 of Object.keys(payload || {})) {
     const name = file0 === "adocs" ? "docs" : file0;                                   // name = collection in the Hub, file0 = file on disk
     if (!KEYS[name] || name === "uitems" || name === "assetTypes") continue;          // reference lists are read-only here too
