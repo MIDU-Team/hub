@@ -7271,6 +7271,7 @@ const SG_ST=[["New","جديد","b"],["Under review","قيد المراجعة","a
 const SG_TY=[["Improvement","تحسين"],["Problem / error","مشكلة / خطأ"],["Something missing","شيء ناقص"],["Other","أخرى"]];
 const SG_SEC=[["General","عام"],["Home","الرئيسية"],["Warehouse","المستودع"],["Assets Management","إدارة الأصول"],["Utilities","الخدمات"],["Procurement & Finance","المشتريات والمالية"],["Budget","الميزانية"],["HR","الموارد البشرية"],["HSE","الصحة والسلامة"],["Maintenance","الصيانة"]];
 const sgbTo=()=>{const c=(window.HUB_CFG||{}).suggestTo;return (Array.isArray(c)?c:c?[c]:[typeof WH_LM!=="undefined"?WH_LM:""]).filter(Boolean);};
+const sgbMailTo=()=>{const c=(window.HUB_CFG||{}).suggestMail;return Array.isArray(c)&&c.length?c:sgbTo();};   /* Update 221: who is e-mailed about a new suggestion (default: everyone in suggestTo) */
 const sgbMgr=()=>typeof LOCAL==="undefined"||!LOCAL.connected?true:sgbTo().some(n=>whL(n)===whL(LOCAL.user));
 const sgbT=(arr,v)=>{const x=arr.find(a=>a[0]===v);return x?tr(x[0],x[1]):v||"";};
 const sgbTag=s=>{const x=SG_ST.find(a=>a[0]===(s||"New"))||SG_ST[0];return tag(tr(x[0],x[1]),x[2]);};
@@ -7290,7 +7291,7 @@ VIEWS.suggest=()=>{const mg=sgbMgr(),me=apMe(),ro=typeof LOCAL!=="undefined"&&LO
 BIND.suggest=()=>{const sb=$("#sgbSend");if(sb)sb.onclick=async()=>{const text=$("#sgbTxt").value.trim();if(text.length<5)return msg("err",tr("Write your suggestion first.","اكتب اقتراحك أولاً."));sb.disabled=true;
   const no=seqNo("SUG-",(D.sugg||[]).map(x=>x.no),4),s={no,at:new Date().toISOString(),by:apMe(),sec:$("#sgbSec").value,type:$("#sgbTy").value,text,status:"New"},f=$("#sgbFile").files[0];
   try{if(f){const a=await saveAtt(f,"00 System/Suggestions",no,"screenshot");if(a)s.att=a;}}catch(e){console.warn(e);}
-  D.sugg=[...(D.sugg||[]),s];persist();sgbTo().forEach(n=>{if(whL(n)!==whL(s.by))try{mailSend(n,"New suggestion "+no+" – "+s.sec,[`<b>${esc(s.by)}</b> sent a suggestion about <b>${esc(s.sec)}</b> (${esc(s.type)}):`,`<i>${esc(text).replace(/\n/g,"<br>")}</i>`,"Open <b>Tools › Suggestion box</b> to reply."],"suggest");}catch(e){console.warn(e);}});
+  D.sugg=[...(D.sugg||[]),s];persist();sgbMailTo().forEach(n=>{if(whL(n)!==whL(s.by))try{mailSend(n,"New suggestion "+no+" – "+s.sec,[`<b>${esc(s.by)}</b> sent a suggestion about <b>${esc(s.sec)}</b> (${esc(s.type)}):`,`<i>${esc(text).replace(/\n/g,"<br>")}</i>`,"Open <b>Tools › Suggestion box</b> to reply."],"suggest");}catch(e){console.warn(e);}});
   render();msg("ok","✔ "+no+" – "+tr("Thank you. Your suggestion was sent; you will see the reply here.","شكراً لك. أُرسل اقتراحك وسيظهر الرد هنا."));};
  document.querySelectorAll("[data-sgbf]").forEach(b=>b.onclick=()=>{SGB_F=b.dataset.sgbf;render();});
  document.querySelectorAll("[data-sgba]").forEach(b=>b.onclick=()=>{const s=(D.sugg||[]).find(x=>x.no===b.dataset.sgba);if(s)openAtt(s.att);});
