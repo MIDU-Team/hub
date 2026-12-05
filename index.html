@@ -6507,6 +6507,13 @@ hoDocFor=function(a){const e=(a.cust&&emp(a.cust))||null,nm=(e&&e.name)||a.custN
  const L=D.docs.filter(d=>!d.cancelled&&(d.type==="MDS"||d.type==="AHS")&&(d.lines||[]).some(l=>l.asset===a.id)&&same(d)).sort((x,y)=>String(y.date).localeCompare(String(x.date))||String(y.no).localeCompare(String(x.no)));
  if(L[0])return {d:L[0],isNew:false};if(!a.cust&&!nm.trim())return null;
  return {d:{no:`AHS-${today().replace(/-/g,"")}-${a.id}`,type:"AHS",date:today(),dtype:"New issue",party:nm.trim(),iqama:a.cust||"",mobile:a.mobile||"",dept:a.dept||(e&&e.dept)||"",wh:a.wh,loc:a.loc,lines:[{code:a.itemCode,asset:a.id,qty:1,cond:"Good"}]},isNew:true};};
+/* ===================== Update 193: Handover "Print / PDF" shows the sheet after the signature window (Azzam, 5 Dec 2026) =====================
+   Saving a new handover sheet starts the issuer's e-signature (PIN window) in the same pop-up the sheet was shown in, so
+   the sheet was replaced and never came back. The sheet now opens once the signature window has closed (signed or
+   cancelled), already carrying the signature. */
+{const H=hoOpen;hoOpen=function(d,isNew,aid){H(d,isNew,aid);const go=$("#hoGo");if(!go)return;const sv=$("#hoSv");
+  go.onclick=()=>{if(sv)sv.onclick();const x=$("#hoOv");if(x)x.remove();let quiet=0,n=0;const busy=()=>{const o=$("#ov");return !!(o&&o.classList.contains("on"));};
+   const w=()=>{n++;if(busy()){quiet=0;}else quiet++;if(quiet>=2||n>1500){const cur=D.docs.find(y=>y.no===d.no)||d;return openModal("Handover "+cur.no,ahsForm(cur),"AHS "+cur.no);}setTimeout(w,400);};setTimeout(w,500);};};}
 </script>
 </body>
 </html>
