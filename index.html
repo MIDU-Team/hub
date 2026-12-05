@@ -6891,7 +6891,7 @@ const afdMoveTxt=(d,id)=>{if(d.type==="AHS")return [tr("Handover","تسليم"),
  if(d.type==="CLR"){const r=(d.rows||[]).find(x=>x.asset===id)||{};return [tr("Clearance","إخلاء طرف"),(d.party||"")+" – "+(r.ret?tr("returned","مُرجع"):tr("not returned","لم يُرجع"))];}
  if(d.type==="ATS"){const r=(d.rows||[]).find(x=>x.asset===id)||{};return [tr("Transfer","نقل"),(r.fromLoc||"—")+" → "+(d.toLoc||"")];}
  return [d.type,(d.dtype?d.dtype+" – ":"")+(d.party||d.to||"")];};
-const afdCard=a=>{const R=[[tr("Asset ID","رقم الأصل"),`<b class="en">${esc(a.id)}</b>`],[tr("Type","النوع"),esc(a.type||"")],[tr("Description","الوصف"),esc(a.desc||"")],[tr("Brand / Model","الماركة / الموديل"),esc([a.brand,a.model].filter(Boolean).join(" "))],[tr("Serial No.","الرقم التسلسلي"),`<span class="en">${esc(a.serial||"")}</span>`],
+let afdCard=a=>{const R=[[tr("Asset ID","رقم الأصل"),`<b class="en">${esc(a.id)}</b>`],[tr("Type","النوع"),esc(a.type||"")],[tr("Description","الوصف"),esc(a.desc||"")],[tr("Brand / Model","الماركة / الموديل"),esc([a.brand,a.model].filter(Boolean).join(" "))],[tr("Serial No.","الرقم التسلسلي"),`<span class="en">${esc(a.serial||"")}</span>`],
   [tr("Status","الحالة"),aStTag(a)],[tr("Location","الموقع"),`<b>${esc(a.loc||"—")}</b>`],[tr("Warehouse / site","المستودع / الموقع"),esc((WH[a.wh]||{}).name||a.wh||"—")],[tr("Holder","الحامل"),esc(aHolder(a)||"—")+(a.cust?` <span class="hint en">${esc(a.cust)}</span>`:"")],[tr("Handed over on","تاريخ التسليم"),esc(a.hoDate?afD(a.hoDate):"—")],
   [tr("Cost centre","مركز التكلفة"),esc(a.cc||"—")],[tr("Company","الشركة"),esc(a.company||"—")],[tr("Ownership","الملكية"),esc(a.own||"—")]],M=afdMoves(a.id);
  return `<div class="card"><h2>${esc(a.id)} · ${esc(a.desc||a.type||"")}</h2><table class="t" style="max-width:760px">${R.map(([l,v])=>`<tr><th style="width:210px;text-align:start">${l}</th><td>${v}</td></tr>`).join("")}</table>
@@ -6974,6 +6974,49 @@ BIND.atr=()=>{const L=atrList(),keep=()=>{[["atTo","toLoc"],["atCC","toCC"],["at
 if(typeof M365_ROLES!=="undefined")Object.keys(M365_ROLES).forEach(r=>{const a=M365_ROLES[r];if(Array.isArray(a)&&a.includes("assetReg")&&!a.includes("atr"))a.push("atr");});
 if(typeof VIEW_AREA!=="undefined")VIEW_AREA.atr="am";
 {const N0=NAV;NAV=()=>{const n=N0();if(n.some(x=>x[1]==="atr"))return n;let i=n.findIndex(x=>x[1]==="clr");if(i<0)i=n.findIndex(x=>x[1]==="ahsList");if(i<0)i=n.findIndex(x=>x[1]==="assetReg");if(i>-1)n.splice(i+1,0,[1,"atr","⇄","#714B67",tr("Asset transfers","نقل الأصول")]);return n;};}
+/* ===================== Update 209: assets are checked in the stock count / monthly inventory (Azzam, 5 Dec 2026) =====================
+   Stock count: after "Start count" the screen also lists the assets registered in that location (asset register, matched with
+   locNorm); each one is ticked Found or Missing (with a note) before the count can be submitted. The result is kept on the count
+   document (doc.assets = [{id,type,desc,serial,holder,found,note}]) and printed as an annex of the count sheet; blank count
+   sheets print the same list with empty boxes. Monthly inventory: column "Assets" per location, and Count is offered for a
+   location that holds assets even without stock lines. Nothing is changed in the asset register by a count: an asset reported
+   missing is shown in Asset lookup (banner + on the asset) so that Logistics can follow it up. */
+const locAssets=loc=>{const k=locNorm(loc);return k?D.assets.filter(a=>aLive(a)&&a.status!=="Disposed"&&locNorm(a.loc)===k).sort((a,b)=>String(a.id).localeCompare(String(b.id))):[];};
+const aLastCount=id=>{const L=(D.docs||[]).filter(d=>d.type==="SC"&&!d.cancelled&&(d.assets||[]).some(x=>x.id===id)).sort((a,b)=>String(b.date||"").localeCompare(String(a.date||""))||String(b.no).localeCompare(String(a.no)));if(!L.length)return null;const x=L[0].assets.find(y=>y.id===id);return {no:L[0].no,date:L[0].date,loc:L[0].loc,found:!!x.found,note:x.note||""};};
+const aMissing=()=>D.assets.filter(aLive).map(a=>({a,c:aLastCount(a.id)})).filter(x=>x.c&&!x.c.found);
+const scAstAnnex=(d,blank)=>{const A=blank?locAssets(d.loc).map(a=>({id:a.id,type:a.type||"",desc:a.desc||"",serial:a.serial||"",holder:aHolder(a)})):(d.assets||[]);if(!A.length)return "";
+ return `<div class="doc xl" style="font-family:Arial,Helvetica,sans-serif;color:#111;padding:6px 24px 18px">${afBar("ASSETS REGISTERED IN THIS LOCATION &nbsp;–&nbsp; "+esc(d.loc||"")+" &nbsp;("+A.length+")")}
+ <table style="width:100%;border-collapse:collapse"><tr>${afTh("No.","5%")}${afTh("Asset ID","11%")}${afTh("Asset Type","15%")}${afTh("Description","23%")}${afTh("Serial No.","14%")}${afTh("Holder","13%")}${afTh("Found","6%")}${afTh("Missing","6%")}${afTh("Remarks")}</tr>
+ ${A.map((x,i)=>`<tr>${afTd(i+1,"text-align:center")}${afTd("<b>"+esc(x.id)+"</b>")}${afTd(esc(x.type||""))}${afTd(esc(x.desc||""))}${afTd(esc(x.serial||""))}${afTd(esc(x.holder||""))}${afTd(blank?"☐":x.found?"☑":"☐","text-align:center")}${afTd(blank?"☐":x.found?"☐":"☑","text-align:center;"+(!blank&&!x.found?"color:#B91C1C;font-weight:bold":""))}${afTd(esc(x.note||""))}</tr>`).join("")}</table>
+ <div style="font-size:9.5px;color:#333;margin-top:4px">Check every asset physically (label / serial number). Tick Found or Missing. Assets found here that are NOT on the list: write the Asset ID in Remarks of the last row or on the back.${blank?"":" &nbsp; Found: "+A.filter(x=>x.found).length+" &nbsp;|&nbsp; Missing: "+A.filter(x=>!x.found).length}</div></div>`;};
+{const F=scForm;scForm=function(d,blank){const h=F.apply(this,arguments);try{return h+scAstAnnex(d||{},blank);}catch(e){console.warn(e);return h;}};}
+const cntAstDraw=()=>{const old=$("#cAst");if(old)old.remove();if(!CNT)return;if(!CNT.assets)CNT.assets=locAssets(CNT.loc).map(a=>({id:a.id,type:a.type||"",desc:a.desc||"",serial:a.serial||"",holder:aHolder(a),found:"",note:""}));
+ const A=CNT.assets,card=$("#cCard");if(!card||!A.length)return;
+ card.insertAdjacentHTML("afterend",`<div class="card" id="cAst"><h2>${tr("Assets registered in this location","الأصول المسجلة في هذا الموقع")} (${A.length})</h2><p class="hint">${tr("Check each asset physically and tick Found or Missing before you submit the count.","تحقق من كل أصل فعلياً وحدد «موجود» أو «مفقود» قبل إرسال الجرد.")}</p>
+  <div class="btns" style="margin:0 0 8px"><button class="b l sm" id="cAstAll">✔ ${tr("All found","الكل موجود")}</button></div>
+  <table class="t"><tr><th>#</th><th>${tr("Asset ID","رقم الأصل")}</th><th>${tr("Type","النوع")}</th><th>${tr("Description","الوصف")}</th><th>${tr("Serial No.","الرقم التسلسلي")}</th><th>${tr("Holder","الحامل")}</th><th>${tr("Result","النتيجة")}</th><th>${tr("Note","ملاحظة")}</th></tr>
+  ${A.map((x,i)=>`<tr${x.found===false?' style="background:#FEF2F2"':""}><td>${i+1}</td><td class="en"><b>${esc(x.id)}</b></td><td>${esc(x.type)}</td><td>${esc(x.desc)}</td><td class="en">${esc(x.serial)}</td><td>${esc(x.holder)}</td>
+   <td style="white-space:nowrap"><button class="b sm ${x.found===true?"g":"l"}" data-caf="${i}" data-v="1">✔ ${tr("Found","موجود")}</button> <button class="b sm ${x.found===false?"":"l"}" ${x.found===false?'style="background:#B91C1C"':""} data-caf="${i}" data-v="0">✖ ${tr("Missing","مفقود")}</button></td>
+   <td><input class="en" data-can="${i}" value="${esc(x.note)}" style="width:180px"></td></tr>`).join("")}</table></div>`);
+ document.querySelectorAll("[data-caf]").forEach(r=>r.onclick=()=>{A[+r.dataset.caf].found=r.dataset.v==="1";cntAstDraw();});
+ document.querySelectorAll("[data-can]").forEach(e=>e.oninput=()=>A[+e.dataset.can].note=e.value);
+ $("#cAstAll").onclick=()=>{A.forEach(x=>{if(x.found==="")x.found=true;});cntAstDraw();};};
+{const B0=BIND.count;BIND.count=()=>{B0();const st=$("#cStart"),sb=$("#cSub");
+ if(st&&!st._ast){const o=st.onclick;st._ast=1;st.onclick=function(ev){const r=o?o.call(this,ev):undefined;try{if(CNT)delete CNT.assets;cntAstDraw();}catch(e){console.warn(e);}return r;};}
+ if(sb&&!sb._ast){const o=sb.onclick;sb._ast=1;sb.onclick=function(ev){const c=CNT;if(c&&c.assets&&c.assets.some(x=>x.found===""))return msg("err",tr("Tick every asset in this location as Found or Missing","حدّد كل أصل في هذا الموقع: موجود أو مفقود"));
+   const n0=D.docs.length,r=o?o.call(this,ev):undefined;if(c&&c.assets&&c.assets.length&&D.docs.length>n0){const d=D.docs.find(x=>x.type==="SC"&&x.no===c.no)||D.docs[D.docs.length-1];if(d&&d.type==="SC"){d.assets=c.assets.map(x=>({id:x.id,type:x.type,desc:x.desc,serial:x.serial,holder:x.holder,found:!!x.found,note:String(x.note||"").trim()}));persist();
+     const m=d.assets.filter(x=>!x.found).length;if(m)toast("⚠ "+m+" "+tr("asset(s) reported missing – see Asset lookup","أصل مُبلّغ عن فقده – راجع البحث عن أصل"));}}return r;};}
+ try{if(CNT)cntAstDraw();}catch(e){console.warn(e);}};}
+/* Monthly inventory: "Assets" column, Count also for a location that only holds assets */
+{const B0=BIND.inv;BIND.inv=()=>{B0();try{const tb=[...document.querySelectorAll("#main table.t")].find(t=>t.rows.length&&t.rows[0].cells.length===7&&!t.dataset.ast);if(!tb)return;tb.dataset.ast="1";const R=locRows(),can=M365.can("count");
+  [...tb.rows].forEach((r,i)=>{const c=document.createElement(i===0?"th":"td");c.className="num";if(i===0)c.textContent=tr("Assets","الأصول");else{const x=R[i-1];if(!x)return;const n=locAssets(x.loc).length;c.textContent=n?int(n):"—";
+    if(n&&!x.lines&&can){const last=r.cells[r.cells.length-1];if(last&&!last.querySelector("[data-cnt]")){last.innerHTML=`<button class="b sm" data-cnt="${esc(x.loc)}">${tr("Count","جرد")}</button>`;last.querySelector("button").onclick=()=>{window.INV_LOC=x.loc;go("count");};}}}
+   r.insertBefore(c,r.cells[3]);});
+  const known=new Set(R.map(x=>locNorm(x.loc))),other=D.assets.filter(a=>aLive(a)&&a.loc&&!known.has(locNorm(a.loc))).length,none=D.assets.filter(a=>aLive(a)&&!a.loc).length;
+  if(other||none)tb.insertAdjacentHTML("afterend",`<p class="hint" style="margin-top:8px">${other?int(other)+" "+tr("asset(s) are registered in locations that are not warehouse locations (see Asset lookup › Assets in a location).","أصل مسجل في مواقع ليست مواقع مستودع (راجع البحث عن أصل › الأصول في موقع).")+" ":""}${none?int(none)+" "+tr("asset(s) have no location recorded.","أصل بدون موقع مسجل."):""}</p>`);}catch(e){console.warn(e);}};}
+/* Asset lookup: last count result on the asset + banner of assets reported missing */
+{const V0=VIEWS.assetFind;VIEWS.assetFind=()=>{let h=V0();try{const M=aMissing();if(M.length){const b=`<div class="banner" style="background:#FEF2F2;border-color:#FCA5A5;color:#7F1D1D"><b>⚠ ${M.length} ${tr("asset(s) reported missing in the last stock count:","أصل مُبلّغ عن فقده في آخر جرد:")}</b> ${M.slice(0,30).map(x=>`<a href="#" data-afd="${esc(x.a.id)}" class="en" style="margin-inline-end:8px">${esc(x.a.id)}</a>`).join("")}</div>`;const i=h.indexOf('<div class="card">');h=i<0?h+b:h.slice(0,i)+b+h.slice(i);}}catch(e){console.warn(e);}return h;};}
+{const C0=afdCard;afdCard=a=>{let h=C0(a);try{const c=aLastCount(a.id);if(c){const row=`<tr><th style="width:210px;text-align:start">${tr("Last stock count","آخر جرد")}</th><td>${c.found?tag(tr("Found","موجود"),"g"):tag(tr("Missing","مفقود"),"r")} <span class="en">${esc(afD(c.date))} · ${esc(c.no)}</span>${c.note?" – "+esc(c.note):""}</td></tr>`;const i=h.indexOf("</table>");if(i>-1)h=h.slice(0,i)+row+h.slice(i);}}catch(e){console.warn(e);}return h;};}
 </script>
 </body>
 </html>
