@@ -6452,6 +6452,54 @@ hoOpen=function(d,isNew,aid){const old=$("#hoOv");if(old)old.remove();const mds=
  $("#hoOth").oninput=()=>{st.oth=$("#hoOth").value.trim();if(st.oth&&!st.acc.includes("Other"))st.acc.push("Other");draw();};$("#hoRem").oninput=()=>{st.rem=$("#hoRem").value.trim();draw();};$("#hoRet").onchange=()=>{st.ret=$("#hoRet").value;draw();};
  const save=()=>{const c=built();Object.keys(d).forEach(k=>{if(!(k in c))delete d[k];});Object.assign(d,c);if(isNew&&!D.docs.some(x=>x.no===d.no))D.docs.push(d);persist();};
  $("#hoX").onclick=close;$("#hoSv").onclick=()=>{save();toast(tr("Saved","تم الحفظ"));};$("#hoGo").onclick=()=>{save();close();openModal("Handover "+d.no,ahsForm(d),"AHS "+d.no);};draw();};
+/* ===================== Update 191: Import the Power App asset register (Excel) into the Hub (Azzam, 5 Dec 2026) =====================
+   Asset register › "Import from the Power App list (Excel)": reads the MIDU Asset Register list exported to Excel / CSV and
+   merges it into D.assets by Asset ID. A window first shows what will happen (new assets, assets to complete, differences);
+   nothing is saved until "Import" is pressed. Default: the Hub keeps every value it already has and only empty boxes are
+   filled; un-ticking "keep the Hub's values" lets the Power App list win everywhere (holder, status and location too).
+   The import can be run again at any time – it never creates duplicates and never deletes an asset. */
+const AIMP_MAP=[ /* asset field, list column(s), kind */
+ ["type",["Asset Type"],"t"],["cls",["Asset Class"],"t"],["gl",["GL Account"],"t"],["desc",["Description"],"t"],["brand",["Brand"],"t"],["model",["Model"],"t"],["serial",["Serial No"],"u"],["poInv",["PO Invoice No"],"t"],
+ ["loc",["Location"],"t"],["status",["Status"],"t"],["life",["Useful Life Years"],"n"],["notes",["Notes"],"t"],["oldId",["Old Asset ID"],"u"],["qty",["Quantity"],"n"],["unit",["Unit"],"t"],["pdate",["Purchase Date"],"d"],["warranty",["Warranty Expiry"],"d"],
+ ["hoDate",["Handover Date"],"d"],["price",["Purchasing Price"],"n"],["dept",["Department"],"t"],["itemCode",["Warehouse Item Code"],"c"],["poNo",["PO No"],"u"],["cc",["Cost Center"],"t"],["supplier",["Supplier"],"t"],["grnNo",["GRN No"],"u"],["invNo",["Invoice No"],"t"],
+ ["company",["Company"],"t"],["own",["Ownership"],"t"],["rentCo",["Rental Company"],"t"],["rentNo",["Rental Contract No"],"u"],["rentStart",["Rental Start"],"d"],["rentEnd",["Rental End"],"d"],["rentAmt",["Monthly Rent"],"n"],["plate",["Plate No"],"u"],
+ ["opType",["Driver / Operator"],"t"],["opName",["Operator Name"],"t"],["opIqama",["Operator Iqama No"],"t"],["opCo",["Operator Company"],"t"],["opMobile",["Operator Mobile"],"t"],["opLic",["Operator License / Cert No"],"u"],["op2Name",["Technician Name"],"t"],["op2Iqama",["Technician Iqama No"],"t"],["op2Mobile",["Technician Mobile"],"t"],["mobile",["Mobile"],"t"]];
+const AIMP_LBL={type:"Asset type",desc:"Description",brand:"Brand",model:"Model",serial:"Serial No.",loc:"Location",status:"Status",holder:"Holder",itemCode:"Item code",own:"Ownership"};
+function aimpRows(rows){const nk=s=>String(s).toLowerCase().replace(/[^a-z0-9]/g,""),out=[];
+ const dt=v=>{if(!v&&v!==0)return "";if(v instanceof Date)return isNaN(v)?"":new Date(v.getTime()-v.getTimezoneOffset()*6e4).toISOString().slice(0,10);if(typeof v==="number")return new Date(Date.UTC(1899,11,30)+v*864e5).toISOString().slice(0,10);
+  const s=String(v).trim();let m=s.match(/^(\d{4})-(\d{1,2})-(\d{1,2})/);if(m)return m[1]+"-"+m[2].padStart(2,"0")+"-"+m[3].padStart(2,"0");m=s.match(/^(\d{1,2})[\/.-](\d{1,2})[\/.-](\d{4})/);if(m)return m[3]+"-"+m[2].padStart(2,"0")+"-"+m[1].padStart(2,"0");const d=new Date(s);return isNaN(d)?"":d.toISOString().slice(0,10);};
+ rows.forEach(o=>{const K={};Object.keys(o).forEach(h=>{K[nk(h)]=o[h];});const get=cs=>{for(const c of cs){const v=K[nk(c)];if(v!==undefined&&v!==null&&String(v).trim()!=="")return v;}return "";};
+  const id=String(get(["Title","Asset ID"])).trim().toUpperCase();if(!/^[A-Z0-9]+-\d+$/.test(id))return;const r={id};
+  AIMP_MAP.forEach(([k,cs,kd])=>{let v=get(cs);if(v==="")return;if(kd==="d")v=dt(v);else if(kd==="n"){const n=+String(v).replace(/[^0-9.\-]/g,"");v=isFinite(n)?String(n):"";}else{v=String(v).trim();if(kd==="u")v=v.toUpperCase();if(kd==="c")v=v.split("|")[0].trim();}if(v!=="")r[k]=v;});
+  const en=String(get(["Employee Name"])).trim(),ei=String(get(["Employee ID"])).trim();
+  if(en||ei){const e=(ei&&D.emps.find(x=>x.no===ei||x.iqama===ei))||(en&&D.emps.find(x=>String(x.name||"").trim().toLowerCase()===en.toLowerCase()))||null;r.cust=e?(e.iqama||e.no):ei;r.custName=e?e.name:en;}
+  out.push(r);});return out;}
+/* what the import would do: fill = empty in the Hub, diff = both have a value and they differ */
+function aimpPlan(R){const P={add:[],fill:[],same:0,diff:[],nf:0,nd:0};R.forEach(r=>{const a=D.assets.find(x=>x.id===r.id);if(!a){P.add.push(r);return;}const f=[],d=[];
+  Object.keys(r).forEach(k=>{if(k==="id"||k==="custName")return;const h=a[k]!=null?String(a[k]):"",v=r[k];if(k==="cust"){const hn=(a.cust&&emp(a.cust)?.name)||a.custName||"",vn=r.custName||"";if(!a.cust&&!a.custName){if(v||vn)f.push("cust");}else if((v&&a.cust&&v!==a.cust)||(!(v&&a.cust)&&vn.toLowerCase()!==hn.toLowerCase()))d.push(["holder",hn,vn]);return;}
+   if(h==="")f.push(k);else if(h!==v&&!(k==="grnNo"&&false))d.push([k,h,v]);});
+  if(f.length||d.length){if(f.length)P.fill.push({r,a,f});if(d.length)P.diff.push({r,a,d});P.nf+=f.length;P.nd+=d.length;}else P.same++;});return P;}
+function aimpApply(P,keep){const put=(a,r,k)=>{if(k==="cust"||k==="holder"){a.cust=r.cust||"";if(r.custName)a.custName=r.custName;else delete a.custName;}else a[k]=r[k];};
+ P.add.forEach(r=>{const a=Object.assign({},r);if(!a.cust)a.cust=a.cust||"";if(a.loc&&typeof whOfLoc==="function"){try{a.wh=whOfLoc(a.loc);}catch(e){}}if(!a.status)a.status=(a.cust||a.custName)?"In Use":"In Stock";D.assets.push(a);});
+ P.fill.forEach(({r,a,f})=>{f.forEach(k=>put(a,r,k));if(f.includes("loc")&&!a.wh&&typeof whOfLoc==="function"){try{a.wh=whOfLoc(a.loc);}catch(e){}}});
+ if(!keep)P.diff.forEach(({r,a,d})=>d.forEach(([k])=>{put(a,r,k);if(k==="loc"&&typeof whOfLoc==="function"){try{a.wh=whOfLoc(a.loc);}catch(e){}}}));
+ persist();}
+function aimpOpen(R,fname){const old=$("#aimpOv");if(old)old.remove();const P=aimpPlan(R),core=P.diff.map(x=>({id:x.r.id,d:x.d.filter(y=>AIMP_LBL[y[0]])})).filter(x=>x.d.length);
+ const row=(l,v,c)=>`<tr><td style="padding:5px 8px">${l}</td><td class="num" style="padding:5px 8px"><b style="color:${c||"inherit"}">${v}</b></td></tr>`;
+ document.body.insertAdjacentHTML("beforeend",`<div id="aimpOv" style="position:fixed;inset:0;background:rgba(15,23,42,.55);z-index:9998;display:flex;align-items:center;justify-content:center;padding:16px"><div class="card" style="max-width:760px;width:100%;max-height:92vh;overflow:auto;margin:0">
+  <h2>${tr("Import from the Power App list","استيراد من قائمة Power App")}</h2><p class="hint" style="margin-top:0" class="en">${esc(fname||"")} · ${R.length} ${tr("assets in the file","أصل في الملف")} · ${D.assets.length} ${tr("in the Hub now","في المنصة الآن")}</p>
+  <table class="t" style="max-width:520px">${row(tr("New assets to add","أصول جديدة ستُضاف"),P.add.length,"#15803D")}${row(tr("Assets already in the Hub that get missing details filled","أصول موجودة ستُستكمل بياناتها الناقصة"),P.fill.length+" ("+P.nf+" "+tr("boxes","خانة")+")","#1D4ED8")}${row(tr("Assets already complete and identical","أصول مكتملة ومطابقة"),P.same)}${row(tr("Assets where the Hub and the Power App differ","أصول تختلف فيها المنصة عن Power App"),P.diff.length+" ("+P.nd+" "+tr("boxes","خانة")+")",P.diff.length?"#B45309":"")}</table>
+  ${P.diff.length?`<label style="display:flex;gap:8px;align-items:flex-start;margin:12px 0 6px;font-weight:600"><input type="checkbox" id="aimpKeep" checked style="margin-top:3px"> <span>${tr("Where the two differ, keep the Hub's value (recommended). Un-tick to take the Power App's value instead – including holder, status and location.","عند الاختلاف، أبقِ قيمة المنصة (مستحسن). أزل العلامة لأخذ قيمة Power App بدلاً منها – بما في ذلك الحامل والحالة والموقع.")}</span></label>
+   ${core.length?`<div style="max-height:220px;overflow:auto;border:1px solid #e5e7eb;border-radius:8px"><table class="t"><tr><th>Asset ID</th><th>${tr("Box","الخانة")}</th><th>${tr("Hub","المنصة")}</th><th>Power App</th></tr>${core.slice(0,300).map(x=>x.d.map(([k,h,v])=>`<tr><td class="en"><b>${esc(x.id)}</b></td><td>${esc(AIMP_LBL[k])}</td><td>${esc(h)}</td><td>${esc(v)}</td></tr>`).join("")).join("")}</table></div>`:""}`:""}
+  ${!R.length?`<p style="color:#B91C1C">${tr("No asset rows were found. The file must have a column “Title” (the Asset ID).","لم يُعثر على أصول. يجب أن يحتوي الملف على عمود «Title» (رقم الأصل).")}</p>`:""}
+  <div class="btns" style="margin-top:12px"><button class="b l" id="aimpX">${tr("Cancel","إلغاء")}</button><span style="flex:1"></span>${R.length&&(P.add.length||P.fill.length||P.diff.length)?`<button class="b g" id="aimpGo">✔ ${tr("Import","استيراد")}</button>`:""}</div></div></div>`);
+ const close=()=>{const x=$("#aimpOv");if(x)x.remove();};$("#aimpX").onclick=close;const go=$("#aimpGo");
+ if(go)go.onclick=()=>{const keep=!$("#aimpKeep")||$("#aimpKeep").checked;const n=D.assets.length;try{aimpApply(P,keep);}catch(e){close();return msg("err",esc(e.message||String(e)));}close();render();
+  msg("ok",`✔ ${tr("Import finished","اكتمل الاستيراد")}: ${D.assets.length-n} ${tr("added","أُضيف")} · ${P.fill.length} ${tr("completed","استُكمل")}${!keep&&P.diff.length?" · "+P.diff.length+" "+tr("replaced with the Power App values","استُبدلت بقيم Power App"):""} · ${tr("total","الإجمالي")} ${D.assets.length}`);};}
+{const V=VIEWS.assetReg;VIEWS.assetReg=()=>{const h=V();if(arRO())return h;const m='<div id="arEd">',i=h.indexOf(m);if(i<0)return h;
+  return h.slice(0,i)+`<div class="btns" style="margin:-4px 0 12px"><label class="b l" style="cursor:pointer">⬆ ${tr("Import from the Power App list (Excel)","استيراد من قائمة Power App (Excel)")}<input type="file" id="aimpF" accept=".xlsx,.xls,.csv" style="display:none"></label></div>`+h.slice(i);};
+ const B=BIND.assetReg;BIND.assetReg=()=>{B();const f=$("#aimpF");if(!f)return;f.onchange=async()=>{const fl=f.files[0];if(!fl)return;try{const wb=XLSX.read(await fl.arrayBuffer(),{type:"array",cellDates:true});let rows=[];wb.SheetNames.forEach(n=>{rows=rows.concat(XLSX.utils.sheet_to_json(wb.Sheets[n],{defval:""}));});aimpOpen(aimpRows(rows),fl.name);}
+   catch(e){msg("err",tr("This file could not be read as Excel / CSV.","تعذرت قراءة الملف كـ Excel / CSV.")+" "+esc(e.message||""));}f.value="";};};}
 </script>
 </body>
 </html>
