@@ -6087,6 +6087,56 @@ function msMigrate(){if(MS_DONE)return;if(typeof LOCAL==="undefined"||!LOCAL.con
   h=h.replace(/<div style="overflow-x:auto"><table class="t">[\s\S]*?<\/table><\/div>/,`<div style="overflow-x:auto">${tb}</div>`);}}catch(e){console.warn("bycc",e);}return h;};}
 {const B=BIND.costs;if(B)BIND.costs=()=>{B();try{const rc=$("#recCard"),t=tr("Registered invoices per month (SAR, excl. VAT)","الفواتير المسجلة شهرياً (ريال، قبل الضريبة)"),h2=[...document.querySelectorAll("#main h2")].find(x=>x.textContent.includes(t)),c=h2&&h2.closest(".card");if(rc&&c&&c!==rc)c.after(rc);}catch(e){}const m=$("#recM"),p=$("#recP");if(m)m.onchange=()=>{REC_M=m.value;render();};if(p)p.onchange=()=>{REC_P=p.value;render();};};}
 {const B=BIND.pcash;if(B)BIND.pcash=()=>{B();try{if(typeof bindDocBtns==="function")bindDocBtns();}catch(e){}document.querySelectorAll("[data-pcok]").forEach(b=>b.onclick=()=>{const p=D.pos.find(x=>x.no===b.dataset.pcok);if(!p)return;p.fin="Approved";persist();render();toast("✔ "+tr("Petty cash voucher approved","تم اعتماد سند النثرية"));});};}
+/* ===================== Update 181: Utilities dashboard – From / To can cross months (Azzam, 5 Dec 2026) =====================
+   The Month box is now a shortcut that fills From / To with that month. From / To accept any dates (e.g. 20 Nov – 10 Dec,
+   or a whole quarter); every tab (Overview, Diesel, Water & services, Concrete, Data), the weekly tables, the title, the
+   lead line and the print use that range. The Back-charge & print tab stays per month. */
+const udMEnd=m=>upD(m,upDays(m));
+function udRange(){const m=$("#rpM").value;let f=UD.from||m+"-01",l=UD.to||udMEnd(m);if(l<f)[f,l]=[l,f];return {f,l};}
+const udCross=()=>{const m=$("#rpM").value,R=udRange();return !(R.f===m+"-01"&&R.l===udMEnd(m));};
+const udRangeLab=()=>{const m=$("#rpM").value,R=udRange();if(!udCross())return monthName(m).replace("-"," ");const y1=R.f.slice(0,4),y2=R.l.slice(0,4);return udShort(R.f)+(y1!==y2?" "+y1:"")+" – "+udShort(R.l)+" "+y2;};
+udRows=function(o={}){const R=udRange();return D.ut.filter(u=>u.date>=R.f&&u.date<=R.l).map(u=>{const it=uItem(u.item);return Object.assign({},u,{_it:it,_z:udZone(it),_s:udSecOf(u.type)});})
+ .filter(u=>(o.noZone||!UD.zone||u._z===UD.zone)&&(o.noSec||!UD.sec||u._s===UD.sec)&&(o.noItem||!UD.item||u.item===UD.item||u.type===UD.item));};
+udDays=function(){const R=udRange(),a=[];for(let d=R.f;d<=R.l&&a.length<400;d=addDays(d,1))a.push(d);return a;};
+/* From / To without the one-month limit */
+{const F0=udFilters;udFilters=function(){return F0().replace(/(<input type="date" id="ud(?:From|To)") min="[^"]*" max="[^"]*"/g,"$1");};}
+/* weekly tables (Saturday–Friday) follow the range, not only the Month box */
+let UD_WKR=null;
+{const MW0=monthWeeks;monthWeeks=function(m){if(!UD_WKR)return MW0(m);const {f,l}=UD_WKR,w=[];for(let st=wkStart(f);st<=l;st=addDays(st,7)){const e=addDays(st,6);w.push({s:st,e,lab:dm(st<f?f:st)+"–"+dm(e>l?l:e)});}return w;};}
+{const O0=udOverview,C0=udConcrete;
+ udOverview=function(...a){UD_WKR=udRange();try{return O0(...a);}finally{UD_WKR=null;}};
+ udConcrete=function(...a){UD_WKR=udRange();try{return C0(...a);}finally{UD_WKR=null;}};}
+/* the dashboard screen: same as before, but a range in another month is kept (it was cleared) and title / lead / print show the range.
+   Re-applies the later add-ons of this screen in the same order: Update 141 delivery notes (udnWkDraw), Update 147 supplier invoice check (sicDraw). */
+BIND.utRep=()=>{UD_OLD_BIND();
+ const norm=()=>{if(!UD.from&&!UD.to)return;const R=udRange();UD.from=R.f;UD.to=R.l;};
+ const draw=()=>{const m=$("#rpM").value,R=udRange();
+  const days=udDays(),r=udRows(),all=D.ut.filter(u=>u.date>=R.f&&u.date<=R.l),dz=all.filter(u=>udSecOf(u.type)==="Diesel"),last=all.map(u=>u.date).sort().pop();
+  $("#udTitle").textContent="MIDU utilities, "+udRangeLab();
+  const tg=udSum(dz.filter(u=>u.type==="Generators diesel")),td=udSum(dz),dd=new Set(dz.filter(u=>u.qty).map(u=>u.date)).size;
+  $("#udLead").textContent=last?`${udShort(R.f)}–${udShort(last)}: ${udN(td)} LTR of diesel on ${dd} days${td?", "+Math.round(tg/td*100)+"% of it for generators":""}. Data is entered up to ${udShort(last)}.`:(udCross()?tr("No readings saved for these dates.","لا توجد قراءات لهذه التواريخ."):tr("No readings saved for this month yet.","لا توجد قراءات لهذا الشهر بعد."));
+  document.querySelectorAll(".udtabs button").forEach(b=>b.classList.toggle("on",b.dataset.tab===UD.tab));
+  const bc=UD.tab==="bc";$("#rpOut").style.display=bc?"":"none";$("#udF").innerHTML=bc?"":udFilters();
+  $("#udBody").innerHTML=bc?"":UD.tab==="dz"?udDiesel(r,days):UD.tab==="ws"?udWater(r,days):UD.tab==="cc"?udConcrete(r,days):UD.tab==="da"?udData(r):udOverview(r,days);
+  if(!bc)bindF();};
+ const bindF=()=>{const set=(k,v)=>{UD[k]=v;norm();UD.page=0;draw();};
+  $("#udFrom").onchange=e=>set("from",e.target.value);$("#udTo").onchange=e=>set("to",e.target.value);$("#udZone").onchange=e=>set("zone",e.target.value);
+  $("#udSec").onchange=e=>{UD.item="";set("sec",e.target.value);};$("#udItem").onchange=e=>set("item",e.target.value);
+  $("#udPrint").onclick=()=>{const tl={ov:"Overview",dz:"Diesel",ws:"Water & services",cc:"Concrete",da:"Data"}[UD.tab],R=udRange();
+   const body=UD.tab==="da"?udData(udRows(),true):$("#udBody").innerHTML;
+   dsPrint("MIDU utilities – "+tl+" – "+udRangeLab(),$("#udDesc").textContent,body,"Utilities dashboard "+tl+" ("+(udCross()?R.f+" to "+R.l:$("#rpM").value)+")");};
+  $("#udReset").onclick=()=>{Object.assign(UD,{from:"",to:"",zone:"",sec:"",item:"",page:0});draw();};
+  document.querySelectorAll("#udBody [data-day]").forEach(el=>el.onclick=()=>{UD.from=UD.to=el.dataset.day;if(el.dataset.it)UD.item=el.dataset.it;draw();});
+  document.querySelectorAll("#udBody [data-zone]").forEach(el=>el.onclick=()=>set("zone",el.dataset.zone));
+  document.querySelectorAll("#udBody [data-f]").forEach(el=>el.onclick=()=>{Object.assign(UD,JSON.parse(el.dataset.f));draw();});
+  document.querySelectorAll("#udBody [data-ct]").forEach(el=>el.onclick=()=>{UD.ctype=el.dataset.ct;draw();});
+  document.querySelectorAll("#udBody [data-sort]").forEach(el=>el.onclick=()=>{const k=el.dataset.sort;UD.dir=UD.sort===k?-UD.dir:1;UD.sort=k;draw();});
+  const pv=$("#udPrev"),nx=$("#udNext"),cs=$("#udCsv");if(pv)pv.onclick=()=>{UD.page--;draw();};if(nx)nx.onclick=()=>{UD.page++;draw();};
+  if(cs)cs.onclick=()=>{const rows=udRows().sort((a,b)=>a.date<b.date?-1:1),q=v=>`"${String(v??"").replace(/"/g,'""')}"`;const t=[["Date","Key","Item","Category","Zone","Qty","Unit","Reference"].join(","),...rows.map(u=>[u.date,u.item,u.title||u._it?.title,u.type,u._z,u.qty,u.unit,u.ref].map(q).join(","))].join("\n");
+   (navigator.clipboard?navigator.clipboard.writeText(t):Promise.reject()).then(()=>toast("✔ "+rows.length+" rows copied")).catch(()=>openModal("CSV","<textarea style='width:100%;height:60vh'>"+esc(t)+"</textarea>","rows"));};};
+ document.querySelectorAll(".udtabs button").forEach(b=>b.onclick=()=>{UD.tab=b.dataset.tab;draw();});
+ $("#rpM").addEventListener("change",()=>{UD.from="";UD.to="";draw();});draw();
+ if(typeof udnWkDraw==="function")udnWkDraw();if(typeof sicDraw==="function")sicDraw();};
 </script>
 </body>
 </html>
