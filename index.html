@@ -1090,33 +1090,34 @@ function invDoc(v){const p=D.pos.find(x=>x.no===v.po)||{lines:[]},pt=poTotal(p)*
  ${fSig([["Prepared by (Finance)",""],["Finance Manager","Osama Al Saggaf"],["Project Director","Najed Fakhreddine"],["CEO","Marwan Telmesani"]])}</div>`;}
 
 /* ============================ ASSET HANDOVER / CLEARANCE / STOCK COUNT (HR-approved layouts) ============================ */
-const AF_N="#1B273D",AF_B="1px solid #B8C1D1",AF_L="#EEF2FA";
+const AF_N="#1B273D",AF_B="1px solid #C8D7EF",AF_L="#EEF3FB";
 const afD=v=>{if(!v)return "";const[y,m,d]=String(v).split("-");return d?`${d} / ${m} / ${y}`:v;};
-const afHead=(t,sub)=>`<div style="display:flex;justify-content:space-between;align-items:flex-end;border-bottom:3px solid ${AF_N};padding-bottom:6px"><div><div style="font-size:21px;font-weight:800;letter-spacing:.5px">${t}</div><div style="font-size:10px;color:#333;margin-top:2px">MIDU &nbsp;| &nbsp;LOGISTICS DEPARTMENT &nbsp;| &nbsp;${sub}</div></div><img src="${LOGO}" style="height:34px"></div>`;
-const afBar=t=>`<div style="background:${AF_N};color:#fff;font-weight:700;font-size:10px;padding:4px 6px;margin-top:8px">${t}</div>`;
-const afTd=(v,x)=>`<td style="border:${AF_B};font-size:10px;padding:4px 5px;${x||""}">${v===undefined||v===null?"":v}</td>`;
-const afTh=(v,w)=>`<th style="border:${AF_B};background:${AF_L};font-size:10px;padding:4px;text-align:center;${w?"width:"+w:""}">${v}</th>`;
-const afSig=(cols,stamp)=>`<table style="width:100%;border-collapse:collapse;margin-top:8px"><tr>${cols.map(c=>`<th style="background:${AF_N};color:#fff;font-size:10px;padding:5px;border:${AF_B};text-align:center;width:${stamp!==undefined?24:33}%">${c[0]}</th>`).join("")}${stamp!==undefined?`<th style="background:${AF_N};color:#fff;font-size:10px;border:${AF_B};text-align:center">STAMP</th>`:""}</tr>
- ${["Name:","ID No.:","Signature:","Date:"].map((k,i)=>`<tr>${cols.map(c=>`<td style="border:${AF_B};font-size:10px;padding:5px;height:${i===2?24:13}px">${k} ${i===0&&c[1]?`<b>${esc(c[1])}</b>`:i===1&&c[2]?`<b>${esc(c[2])}</b>`:i===3&&c[3]?esc(c[3]):""}</td>`).join("")}${stamp!==undefined&&i===0?`<td rowspan="4" style="border:${AF_B};text-align:center;vertical-align:middle">${stamp?`<img src="${stamp}" style="max-width:130px;max-height:84px">`:""}</td>`:""}</tr>`).join("")}</table>`;
-const afFoot=(f,copy)=>`<div style="display:flex;justify-content:space-between;font-size:9px;color:#138A8A;margin-top:8px"><span>Form ${f} &nbsp;| &nbsp;Recorded in MIDU-Team Hub</span><span>${copy}</span></div>`;
-const afNote=t=>`<div style="border-left:4px solid ${AF_N};background:#F3F5F9;font-size:9.5px;padding:5px 8px;margin-top:8px">${t}</div>`;
+const afHead=(t,sub)=>`<div style="display:flex;justify-content:space-between;align-items:flex-end;border-bottom:3px solid ${AF_N};padding-bottom:5px"><div><div style="font-size:24px;font-weight:bold;letter-spacing:1px;color:${AF_N}">${t}</div><div style="font-size:12px;color:${AF_N};margin-top:2px">MIDU PROJECT &nbsp;|&nbsp; LOGISTICS DEPARTMENT &nbsp;|&nbsp; ${sub}</div></div><img src="${LOGO}" style="height:42px"></div>`;
+const afBar=t=>`<div style="background:${AF_N};color:#fff;font-weight:bold;font-size:12px;padding:3px 8px;margin-top:6px">${t}</div>`;
+const afTd=(v,x)=>`<td style="border:${AF_B};font-size:12px;padding:3px 5px;${x||""}">${v===undefined||v===null?"":v}</td>`;
+const afTh=(v,w)=>`<th style="border:${AF_B};background:${AF_L};font-size:12px;padding:3px 5px;text-align:center;${w?"width:"+w:""}">${v}</th>`;
+/* Signature table as printed by the Power App (Update 200): cols = [heading, name, ID, date, own signature printed (true/false)]; stamp = image, "" (empty box) or undefined (no stamp column) */
+const afSig=(cols,stamp)=>`<table style="width:100%;border-collapse:collapse;margin-top:6px"><tr>${cols.map(c=>`<th style="background:${AF_N};color:#fff;font-size:12px;padding:4px 3px;border:${AF_B};text-align:center">${c[0]}</th>`).join("")}${stamp!==undefined?`<th style="background:${AF_N};color:#fff;font-size:12px;padding:4px 3px;border:${AF_B};text-align:center;width:17%">STAMP</th>`:""}</tr>
+ ${["Name:","ID No.:","Signature:","Date:"].map((k,i)=>`<tr>${cols.map(c=>`<td style="border:${AF_B};font-size:12px;padding:4px 5px;${i===2?"height:50px;vertical-align:middle":""}">${i===2?`<div style="display:flex;align-items:center;gap:6px"><span>Signature:</span><span style="flex:1">${c[4]&&c[1]&&typeof sigImg==="function"?sigImg(c[1]):""}</span></div>`:k+(i===0&&c[1]?` <b>${esc(c[1])}</b>`:i===1&&c[2]?` <b>${esc(c[2])}</b>`:i===3&&c[3]?" "+esc(c[3]):"")}</td>`).join("")}${stamp!==undefined&&i===0?`<td rowspan="4" style="border:${AF_B};text-align:center;vertical-align:middle;padding:2px">${stamp?`<img src="${stamp}" style="width:118px;max-width:100%">`:""}</td>`:""}</tr>`).join("")}</table>`;
+const afFoot=(f,copy)=>`<div style="display:flex;justify-content:space-between;font-size:10px;color:${AF_N};margin-top:4px"><span>Form ${f} &nbsp;|&nbsp; Recorded in MIDU-Team Hub</span><span>${copy}</span></div>`;
+const afNote=t=>`<div style="border-left:4px solid ${AF_N};background:#F5F7FA;color:${AF_N};font-size:11px;padding:3px 5px 8px;margin-top:10px">${t}</div>`;
 const AF_COND=["New","Good","Used","Damaged"];
 /* Asset Handover Sheet – from an AHS document (new asset with custodian) or the asset lines of an MDS */
 function ahsForm(d){const A=(d.lines||[]).filter(l=>l.asset).map(l=>({l,a:D.assets.find(x=>x.id===l.asset)||d.asset||{}}));
  const e=D.emps.find(x=>x.iqama===d.iqama||x.no===d.iqama)||{};const ty=d.dtype||"New issue";
  const types=["New issue","Transfer","Return to store","Temporary loan"].map(t=>`${ty===t?"☑":"☐"} ${t}${t==="Temporary loan"?` (return by: ${d.returnBy?afD(d.returnBy):"____________"})`:""}`).join(" &nbsp;&nbsp; ");
- const cond=c=>AF_COND.map(x=>`${String(c||"New")===x?"☑":"☐"} ${x}`).join(" ");
+ const cond=c=>AF_COND.map((x,i)=>`${String(c||"New")===x?"☑":"☐"} ${x}`+(i===1?"<br>":" ")).join("");
  const rows=Array.from({length:Math.max(4,A.length)},(_,i)=>{const x=A[i];if(!x)return `<tr>${afTd(i+1,"text-align:center")}${afTd("")}${afTd("")}${afTd("")}${afTd("")}${afTd("")}${afTd("")}${afTd("")}</tr>`;
-  return `<tr>${afTd(i+1,"text-align:center")}${afTd("<b>"+esc(x.a.id||x.l.asset)+"</b>")}${afTd(esc(x.a.type||""))}${afTd(esc(x.a.desc||x.l.desc||""))}${afTd(esc(x.l.bm||[x.a.brand,x.a.model].filter(Boolean).join(" ")))}${afTd(esc(x.l.sn||x.a.serial||""))}${afTd(1,"text-align:center")}${afTd(cond(x.l.cond),"font-size:9px;width:16%")}</tr>`;}).join("");
+  return `<tr>${afTd(i+1,"text-align:center")}${afTd("<b>"+esc(x.a.id||x.l.asset)+"</b>")}${afTd(esc(x.a.type||""))}${afTd(esc(x.a.desc||x.l.desc||""))}${afTd(esc(x.l.bm||[x.a.brand,x.a.model].filter(Boolean).join(" ")))}${afTd(esc(x.l.sn||x.a.serial||""))}${afTd(1,"text-align:center")}${afTd(cond(x.l.cond),"font-size:11px;width:15%")}</tr>`;}).join("");
  const no=d.type==="AHS"?d.no:`AHS-${(d.date||"").replace(/-/g,"")}-${d.no}`;
- return `<div class="doc xl" style="font-family:Arial,Helvetica,sans-serif;color:#111;padding:18px 24px">${afHead("ASSET HANDOVER SHEET","ASSET MANAGEMENT")}
- <table style="width:100%;border-collapse:collapse;margin-top:8px;font-size:10.5px"><tr><td style="padding:2px 0"><b>Document No.:</b> ${esc(no)}</td><td><b>Date:</b> ${afD(d.date)}</td></tr><tr><td style="padding:2px 0"><b>Dispatched from:</b> ${esc(d.type==="AHS"?"Assets Management":[WH[d.wh]?.name,d.loc].filter(Boolean).join(" › "))}</td><td><b>To (Location / Project):</b> ${esc(d.to||d.loc||"")}</td></tr><tr><td colspan="2" style="padding:2px 0"><b>Handover type:</b> &nbsp; ${types}</td></tr></table>
+ return `<div class="doc xl" style="font-family:Arial,Helvetica,sans-serif;color:#1B273D;padding:18px 24px">${afHead("ASSET HANDOVER SHEET","ASSET MANAGEMENT")}
+ <table style="width:100%;border-collapse:collapse;margin-top:6px;font-size:12px"><tr><td style="padding:2px 0"><b>Document No.:</b> ${esc(no)}</td><td><b>Date:</b> ${afD(d.date)}</td></tr><tr><td style="padding:2px 0"><b>Dispatched from:</b> ${esc(d.type==="AHS"?"Assets Management":[WH[d.wh]?.name,d.loc].filter(Boolean).join(" › "))}</td><td><b>To (Location / Project):</b> ${esc(d.to||d.loc||"")}</td></tr><tr><td colspan="2" style="padding:2px 0"><b>Handover type:</b> &nbsp; ${types}</td></tr></table>
  ${afBar("RECEIVER DETAILS")}<table style="width:100%;border-collapse:collapse"><tr>${afTd("<b>Name</b>","background:"+AF_L+";width:15%")}${afTd(esc(d.party||""),"width:35%")}${afTd("<b>Employee ID</b>","background:"+AF_L+";width:15%")}${afTd(esc(d.iqama||e.no||""))}</tr><tr>${afTd("<b>Department</b>","background:"+AF_L)}${afTd(esc(d.dept||e.dept||""))}${afTd("<b>Mobile</b>","background:"+AF_L)}${afTd(esc(d.mobile||e.mobile||""))}</tr></table>
  ${afBar("ASSET DETAILS")}<table style="width:100%;border-collapse:collapse"><tr>${afTh("No.","5%")}${afTh("Asset ID","10%")}${afTh("Asset Type","13%")}${afTh("Description","20%")}${afTh("Brand / Model","14%")}${afTh("Serial No.","14%")}${afTh("Qty","5%")}${afTh("Condition")}</tr>${rows}</table>
- <div style="font-size:10px;margin-top:6px"><b>Accessories included:</b> ☐ Charger &nbsp;☐ Bag &nbsp;☐ Mouse &nbsp;☐ Cables &nbsp;☐ Other: ______________________</div>
- <div style="font-size:10px;margin-top:4px"><b>Remarks:</b> ${d.remarks?esc(d.remarks):"_____________________________________________________________________________________"}</div>
+ <div style="font-size:12px;margin-top:5px"><b>Accessories included:</b> ☐ Charger &nbsp;☐ Bag &nbsp;☐ Mouse &nbsp;☐ Cables &nbsp;☐ Other: ______________________</div>
+ <div style="font-size:12px;margin-top:3px"><b>Remarks:</b> ${d.remarks?esc(d.remarks):"_____________________________________________________________________________________"}</div>
  ${afNote("The receiver confirms receiving the asset(s) above in the stated condition, accepts responsibility for their safe use and custody, and will return them to the Logistics Department on request or on leaving the company. Loss or damage must be reported to Logistics immediately.")}
- ${afSig([["RECEIVED BY<br>(EMPLOYEE)",d.party,d.iqama,""],["ISSUED BY (LOGISTICS / ASSET<br>MANAGEMENT)","Azzam El Masri","1058",afD(d.date)],["REVIEWED &amp; AGREED BY (HR<br>DEPARTMENT)","","",""]],window.STAMP_HANDED)}
+ ${afSig([["RECEIVED BY (EMPLOYEE)",d.party,d.iqama,afD(d.date)],["ISSUED BY (LOGISTICS / ASSET MANAGEMENT)","Azzam El Masri","1058",afD(d.date),true],["REVIEWED &amp; AGREED BY (HR DEPARTMENT)","","",afD(d.date)]],window.STAMP_HANDED||"")}
  ${afFoot("LOG-AHS-01","Original: Logistics &nbsp;| &nbsp;Copy: Receiver")}</div>`;}
 /* Employee Clearance Sheet */
 function clearanceHtml(e){const key=e.iqama||e.no;const iss=[];D.docs.filter(d=>!d.cancelled&&(d.type==="MDS"||d.type==="AHS")&&(d.iqama===key||d.iqama===e.no)).forEach(d=>(d.lines||[]).filter(l=>l.asset).forEach(l=>iss.push({l,d})));
@@ -6372,7 +6373,7 @@ const hoAssets=d=>(d.lines||[]).filter(l=>l.asset).map(l=>D.assets.find(x=>x.id=
   const all=s=>[...R.querySelectorAll(s)],dF=v=>v?afD(v):"—";
   /* title + rented banner */
   const ti=all("div").find(x=>x.textContent.trim()==="ASSET HANDOVER SHEET");if(ti&&(veh||rent))ti.textContent=veh?"VEHICLE HANDOVER FORM":"EQUIPMENT HANDOVER FORM";
-  if(rent)doc.insertAdjacentHTML("afterbegin",`<div style="border:2px solid #C00000;color:#C00000;padding:6px 10px;margin:0 0 8px;font-weight:bold;font-size:11px">RENTED ${hoVeh(rent)?"VEHICLE":"EQUIPMENT"} - NOT A MIDU ASSET. Property of ${esc(rent.rentCo||"—")} | Contract No: ${esc(rent.rentNo||"—")} | Rental period: ${dF(rent.rentStart)} to ${dF(rent.rentEnd)}. Return to Logistics on or before the rental end date.</div>`);
+  if(rent)doc.insertAdjacentHTML("afterbegin",`<div style="border:2px solid #C00000;color:#C00000;padding:6px 10px;margin:0 0 8px;font-weight:bold;font-size:13px">RENTED ${hoVeh(rent)?"VEHICLE":"EQUIPMENT"} - NOT A MIDU ASSET. Property of ${esc(rent.rentCo||"—")} | Contract No: ${esc(rent.rentNo||"—")} | Rental period: ${dF(rent.rentStart)} to ${dF(rent.rentEnd)}. Return to Logistics on or before the rental end date.</div>`);
   /* vehicles: Plate No. + Chassis No. */
   const th=all("th").find(x=>x.textContent.trim()==="Serial No.");
   if(th&&veh){const tb=th.closest("table"),ix=[...th.parentNode.children].indexOf(th);th.textContent="Plate No.";th.insertAdjacentHTML("afterend",afTh("Chassis No.","12%"));
@@ -6566,7 +6567,7 @@ function clrDoc(c){const R=c.rows||[],out=R.filter(r=>!r.ret).length,ok=!out&&c.
  ${afSig(sig,ok?(window.STAMP_CLEARED||""):"")}
  ${afFoot("LOG-CLR-01","Original: Logistics &nbsp;| &nbsp;Copy: HR")}</div>`;}
 const clrBuild=()=>{const H=clrHolders().find(h=>h.k===CLR.k);if(!H)return null;const A=clrAssets(CLR.k);
- return {no:CLR.no||"CLR-"+today().replace(/-/g,""),type:"CLR",date:today(),party:H.name,iqama:CLR.id.trim(),hk:CLR.k,mat:CLR.mat,matText:CLR.txt.trim(),lines:[],
+ return {no:CLR.no||"CLR-"+today().replace(/-/g,""),type:"CLR",date:today(),party:H.name,iqama:CLR.id.trim(),hk:CLR.k,mat:CLR.mat,matText:CLR.txt.trim(),lines:[],wh:clrWh(CLR.id.trim()),
   rows:A.map(a=>({asset:a.id,type:a.type||"",desc:a.desc||"",serial:a.serial||"",hoDate:a.hoDate||"",loc:a.loc||"",veh:typeof hoVeh==="function"&&hoVeh(a),ret:!!CLR.ret[a.id]}))};};
 const clrList=()=>D.docs.filter(d=>d.type==="CLR").sort((a,b)=>String(b.date||"").localeCompare(String(a.date||""))||String(b.no).localeCompare(String(a.no)));
 VIEWS.clr=()=>{const HS=clrHolders(),ro=arRO(),L=clrList();
@@ -6692,6 +6693,39 @@ function hoNo(d){return hoBase(d).replace(/^AHS-/,hoPfx(d)+"-");}
   /* text only – never inside a tag (the QR drawing stays the stored number) */
   return h.replace(/>([^<]*)</g,(m,t)=>t.includes(b)?">"+t.split(b).join(n)+"<":m);}catch(e){return h;}};}
 {const O=openModal;openModal=function(title,html,fname){try{const m=/^AHS (AHS-\d{8}-(.+))$/.exec(String(fname||""));if(m){const d=D.docs.find(x=>x.type==="AHS"&&x.no===m[1])||D.docs.find(x=>x.no===m[2]&&x.type==="MDS");if(d){const n=hoNo(d);title="Handover "+n;fname=n;}}}catch(e){}return O.call(this,title,html,fname);};}
+
+/* ===== Update 200: handover and clearance sheets print in the Power App format =====
+   Same sizes, colours and sections as the PDFs of the Power App "MIDU Assets Management":
+   signature table with room to sign, date printed in every column, the Logistics signature
+   and the HANDED OVER / CLEARED stamp printed automatically (both come from the MIDU Hub Data
+   folder – never from this public page). The clearance sheet has the two result boxes
+   (assets, warehouse materials), each with its CLEARED stamp or a drawn NOT CLEARED stamp. */
+function clrWh(id){try{if(!id)return [];return holdings(id).filter(x=>!x.asset&&x.code).map(x=>{const it=(typeof item==="function"&&item(x.code))||{};return {code:x.code,desc:it.desc||"",qty:x.qty,unit:it.unit||"",doc:x.doc||""};});}catch(e){return [];}}
+function clrStamp(ok){const N="#1B273D";if(ok)return window.STAMP_CLEARED?`<img src="${window.STAMP_CLEARED}" style="width:112px">`:"";
+ return `<div style="display:inline-block;width:112px;border:3px solid ${N};border-radius:6px;padding:2px;text-align:center"><div style="border:1px solid ${N};border-radius:3px;color:${N}"><div style="background:${N};color:#fff;font-size:4.5px;font-weight:bold;padding:2px 0;white-space:nowrap">LOGISTICS DEPARTMENT &middot; ASSET MANAGEMENT</div><img src="${LOGO}" style="height:13px;margin:3px 0 1px"><div style="border:2px solid ${N};margin:2px 8px;padding:2px 0;font-size:10px;font-weight:bold;letter-spacing:1px">NOT CLEARED</div><div style="font-size:5px;font-weight:bold;letter-spacing:2px;padding:2px 0 3px">ASP PROJECT</div></div></div>`;}
+function clrBox(label,ok,text){const c=ok?"#1B273D":"#B42318";return `<table style="width:100%;border-collapse:collapse;margin-top:6px"><tr><td style="font-size:13px;padding:6px 8px;border:2px solid ${c}"><b>${label}:</b> <b style="color:${c}">${ok?"CLEARED":"NOT CLEARED"}</b> &ndash; ${text}</td><td style="width:125px;text-align:center;vertical-align:middle;padding:2px 0 2px 6px">${clrStamp(ok)}</td></tr></table>`;}
+clrDoc=function(c){const R=c.rows||[],W=c.wh||[],out=R.filter(r=>!r.ret).length,wn=W.length+(c.mat==="out"?1:0),pd=R.some(r=>r.veh&&/^ASP/i.test(String(r.loc||"").trim())),dt=afD(c.date);
+ const dmy=v=>{const m=/^(\d{4})-(\d\d)-(\d\d)/.exec(String(v||""));return m?`${m[3]}/${m[2]}/${m[1]}`:"";};
+ const rows=R.length?R.map((r,i)=>`<tr>${afTd(i+1,"text-align:center")}${afTd("<b>"+esc(r.asset)+"</b>")}${afTd(esc(r.type||""))}${afTd(esc(r.desc||""))}${afTd(esc(r.serial||""))}${afTd(dmy(r.hoDate),"text-align:center")}${afTd(r.ret?"<b>☑</b> Returned":"☐ Not returned")}</tr>`).join(""):`<tr>${afTd("No assets registered to this employee.",'text-align:center;padding:6px" colspan="7')}</tr>`;
+ const pend=`<span style="display:inline-block;border:1.5px solid #B42318;color:#B42318;font-size:9px;font-weight:bold;letter-spacing:1px;padding:0 4px;border-radius:3px;margin-left:3px">PENDING</span>`;
+ const wh=W.length?`${afBar("WAREHOUSE MATERIALS ISSUED TO THE EMPLOYEE")}<table style="width:100%;border-collapse:collapse"><tr>${afTh("No.","5%")}${afTh("Item ID","13%")}${afTh("Description")}${afTh("Qty","7%")}${afTh("Unit","7%")}${afTh("Dispatch No.","17%")}${afTh("Return Status","20%")}</tr>${W.map((w,i)=>`<tr>${afTd(i+1,"text-align:center")}${afTd("<b>"+esc(w.code)+"</b>")}${afTd(esc(w.desc))}${afTd(esc(w.qty),"text-align:center")}${afTd(esc(w.unit),"text-align:center")}${afTd(esc(w.doc))}${afTd(`<span style="color:#B42318">☐ Not returned</span> ${pend}`)}</tr>`).join("")}</table>`:"";
+ const sig=[["EMPLOYEE",c.party,c.iqama,dt],["LOGISTICS (ASSET MANAGEMENT)","Azzam El Masri","1058",dt,true],["HR",typeof ES_KAID!=="undefined"?ES_KAID:"",typeof HO_HR_ID!=="undefined"?HO_HR_ID:"",dt]];if(pd)sig.push(["APPROVED BY (PROJECT DIRECTOR)",typeof ES_NAJED!=="undefined"?ES_NAJED:"","",""]);
+ return `<div class="doc xl" style="font-family:Arial,Helvetica,sans-serif;color:#1B273D;padding:18px 24px">${afHead("EMPLOYEE CLEARANCE SHEET","ASSET MANAGEMENT")}
+ <table style="width:100%;border-collapse:collapse;margin-top:6px;font-size:12px"><tr><td style="padding:2px 0;width:50%"><b>Document No.:</b> ${esc(c.no||"")}</td><td><b>Date:</b> ${dt}</td></tr><tr><td style="padding:2px 0"><b>Employee Name:</b> ${esc(c.party||"")}</td><td><b>Employee ID:</b> ${esc(c.iqama||"")}</td></tr></table>
+ ${afBar("ASSETS ISSUED TO THE EMPLOYEE")}<table style="width:100%;border-collapse:collapse"><tr>${afTh("No.","4%")}${afTh("Asset ID","10%")}${afTh("Asset Type","16%")}${afTh("Description")}${afTh("Serial No.","15%")}${afTh("Handover<br>Date","11%")}${afTh("Return Status","14%")}</tr>${rows}</table>
+ ${clrBox("Asset result",!out,out?out+" asset(s) still with the employee":"all assets returned to MIDU Management")}
+ ${wh}<div style="font-size:12px;margin-top:5px"><b>Other warehouse materials (not in Dispatch Log):</b> &nbsp; ${c.mat==="none"?"<b>☑</b>":"☐"} None outstanding &nbsp; ${c.mat==="out"?"<b>☑</b>":"☐"} Outstanding: ${c.matText?"<b>"+esc(c.matText)+"</b>":"______________________________"}</div>
+ ${clrBox("Warehouse materials result",!wn,wn?wn+" item(s) pending":"no warehouse tools outstanding")}
+ ${afNote("Logistics confirms that the assets marked Returned were received back in the stated condition. Assets not returned remain the responsibility of the employee until they are returned or settled with HR / Finance.")}
+ ${afSig(sig)}
+ ${afFoot("LOG-CLR-01","Original: Logistics &nbsp;|&nbsp; Copy: HR")}</div>`;};
+/* the clearance opened from Search uses the same sheet */
+clearanceHtml=function(e){const key=e.iqama||e.no,held=holdingsOf({iqama:key,name:e.name||""}),hA=held.filter(x=>x.asset),mat=held.filter(x=>!x.asset&&x.code);
+ const ids=[];D.docs.filter(d=>!d.cancelled&&(d.type==="MDS"||d.type==="AHS")&&(d.iqama===key||d.iqama===e.no)).forEach(d=>(d.lines||[]).filter(l=>l.asset).forEach(l=>{const k=ids.findIndex(x=>x.id===l.asset);if(k>-1)ids.splice(k,1);ids.push({id:l.asset,date:d.date,sn:l.sn||""});}));
+ hA.forEach(x=>{if(!ids.some(y=>y.id===x.asset)){const a=D.assets.find(y=>y.id===x.asset)||{};ids.push({id:x.asset,date:a.hoDate||a.since||"",sn:""});}});
+ return clrDoc({no:"CLR-"+today().replace(/-/g,"")+(e.no?"-"+e.no:""),type:"CLR",date:today(),party:e.name||"",iqama:e.no||e.iqama||"",mat:"",matText:"",
+  rows:ids.map(x=>{const a=D.assets.find(y=>y.id===x.id)||{};return {asset:x.id,type:a.type||"",desc:a.desc||"",serial:a.serial||x.sn,hoDate:x.date||"",loc:a.loc||"",veh:typeof hoVeh==="function"&&hoVeh(a),ret:!hA.some(h=>h.asset===x.id)};}),
+  wh:mat.map(x=>{const it=(typeof item==="function"&&item(x.code))||{};return {code:x.code,desc:it.desc||"",qty:x.qty,unit:it.unit||"",doc:x.doc||""};})});};
 </script>
 </body>
 </html>
